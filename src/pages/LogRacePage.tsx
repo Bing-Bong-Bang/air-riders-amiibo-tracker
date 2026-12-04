@@ -628,7 +628,7 @@ export function LogRacePage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-3xl font-bold">{edit.data ? "Edit race" : `Log a ${modeLabel(mode)} race`}</h1>
+        <h1 className="text-3xl font-bold">{edit.data ? "Edit race" : `Log ${/^[AEIOU]/.test(modeLabel(mode)) ? "an" : "a"} ${modeLabel(mode)} race`}</h1>
         {!edit.data && <p className="mt-1 text-night-300">After saving, the setup stays put so the next race is just a time and Enter.</p>}
       </div>
       {activeProfiles === 0 && !edit.data ? (

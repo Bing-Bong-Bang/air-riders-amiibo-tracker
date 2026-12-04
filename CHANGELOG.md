@@ -4,6 +4,10 @@ All notable changes are listed here. Versions follow [semantic versioning](https
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-04
+
+Tournament tools, a Compare tab, course scores and a split speedrun. Also attached to this release: an optional **example save** with about 1,700 real amiibo races (mostly King Dedede and Meta Knight on every Air Ride course). Load it with *Data → Restore from a backup*; it replaces what's in the app, so back up first.
+
 ### Added
 - **"Good for competition?" course scores.** Rankings → Stages and every course page show *Better amiibo wins* (does the course reward the better amiibo, or is it a coin flip, checked with a shuffle test) and *Machines competitive* (how many machines are within 2% of the fastest, amiibo held equal). The old "Machine matters" column, which compared each machine's single best amiibo, is replaced.
 - **Is it really steadier?** Compare now says whether one setup's consistency (Spread) is really better or could just be luck, checked by re-running the races a couple of thousand times, the same way it already judges speed.
@@ -16,6 +20,10 @@ All notable changes are listed here. Versions follow [semantic versioning](https
 - **Tied places can be logged in races** (1st, 1st, 3rd or 1st, 2nd, 3rd, 3rd), as the game allows. A tie skips the places it covers, so 1st, 1st, 2nd is refused with a short explanation.
 - **Sword Kirby is no longer a separate character.** The released figure races exactly like a Kirby amiibo (it just adds a hat), so it's now a *Sword Kirby figure* checkbox on Kirby amiibo. Anything already logged as Sword Kirby moves to pink Kirby with the box ticked; older backups are converted the same way when restored.
 - **One Kirby in the amiibo form.** The rider list shows a single *Kirby*; its color (Pink, Yellow, Green, Blue, Gray, Red or Purple, each with its special) and the *Sword Kirby figure* box sit right below. The exact color is remembered, and can be switched later between the two colors that share a special.
+- **Fresh screenshots and demo tour** in the README, showing real test data and the new pages.
+
+### Fixed
+- The Log race page heading now reads "Log an Air Ride race" instead of "Log a Air Ride race".
 
 ## [0.1.0] - 2026-11-08
 

@@ -16,6 +16,8 @@ How to use every part of Air Riders Stat Tracker. For what the app is and how to
 3. **Set up a save file** on the **Data** page (recommended): *Choose save file…*, then pick somewhere like `Documents/air-riders-data.json`. Every change is written there automatically.
 4. **Log races** (Air Ride / Top Ride) or **matches** (City Trial). The overview pages fill in as data arrives, and say what unlocks each section.
 
+**Just want to look around first?** Each release from v0.2.0 on has an optional **example save** (`…example-save….json`) on the [Releases page](https://github.com/Bing-Bong-Bang/air-riders-amiibo-tracker/releases/latest): about 1,700 real amiibo races, mostly King Dedede (God 2.0) and Meta Knight (Sir Slicer) on every Air Ride course. Load it with **Data → Restore from a backup**. It **replaces** whatever is in the app, so download a backup of your own data first (the restore offers to do this for you).
+
 ## Your data
 
 - **Save file (recommended):** on the **Data** page, *Choose save file…*. Every change is written to it about a second later; the header shows **Saved** when it's working. After restarting the browser, click **Resume saving** in the header once. Works in Chrome and Edge, and in the desktop app.
