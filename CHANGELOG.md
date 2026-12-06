@@ -5,6 +5,9 @@ All notable changes are listed here. Versions follow [semantic versioning](https
 ## [Unreleased]
 
 ### Added
+- **"This setup" on the Log race page.** The side panel shows exactly the amiibo, color, machine and course you're logging: races so far, its usual time and spread, its best, a trend line of the last 20, how the last race compared, and how small a gap its races can prove.
+- **Fix races from the Log page.** Click a race in the side list to edit, uncount or delete it. Times far off their setup's usual are flagged, with the course or machine they'd fit instead ("logged under the wrong one?").
+- **Fix many races at once.** Tick races (Shift-click ticks a run) on the Log page or the Races page, then *Fix…* to change their course, amiibo, machine or Kirby color together. Times stay as they are, and nothing changes unless every race passes the usual checks.
 - **Switch a Kirby to another special.** Edit on a Kirby amiibo has *Switch to another special*. The amiibo keeps its name, personality, goal and notes, and its races so far stay saved as an earlier setup, linked on its card with their own stats. New races build fresh stats for the new special, so two specials never mix. The editor explains why.
 
 ## [0.3.0] - 2026-12-06
