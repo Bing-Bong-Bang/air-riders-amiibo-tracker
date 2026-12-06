@@ -4,6 +4,11 @@ All notable changes are listed here. Versions follow [semantic versioning](https
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-06
+
+### Added
+- **Kirby color per race.** When a Kirby amiibo is picked on the Log race page, a *Color this race* box lets you say it raced in another color (and so with another special) that race. It's remembered for the next race, like the machine. Those races count for that color's Kirby in character stats and Rankings, and show as their own line (e.g. "Tomata (Ultra Sword)") in sessions, Compare and course and machine pages. They're left out of the amiibo's own numbers (its stat page, amiibo rankings, Grand Prix, head to head and its Sum of Best), so an amiibo's stats always mean its usual setup.
+
 ## [0.2.0] - 2026-12-04
 
 Tournament tools, a Compare tab, course scores and a split speedrun. Also attached to this release: an optional **example save** with about 1,700 real amiibo races (mostly King Dedede and Meta Knight on every Air Ride course). Load it with *Data → Restore from a backup*; it replaces what's in the app, so back up first.
