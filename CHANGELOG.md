@@ -4,6 +4,9 @@ All notable changes are listed here. Versions follow [semantic versioning](https
 
 ## [Unreleased]
 
+### Changed
+- **One solo speedrun format again.** *Solo amiibo — All Courses (IGT)* allows Dragoon and Hydra, so everything can be logged in one place. The Runs page has a *Main category / Legendaries* switch: a run that used a Legendary machine on any course is a Legendaries run, and PB, Sum of Best and the run lists keep the two apart (main = no Dragoon or Hydra). Rankings and course pages already keep them apart with *Include Dragoon & Hydra*. Races, runs and sessions in the separate Legendaries format move back in automatically, and that format is archived.
+
 ### Added
 - **"This setup" on the Log race page.** The side panel shows exactly the amiibo, color, machine and course you're logging: races so far, its usual time and spread, its best, a trend line of the last 20, how the last race compared, and how small a gap its races can prove.
 - **Fix races from the Log page.** Click a race in the side list to edit, uncount or delete it. Times far off their setup's usual are flagged, with the course or machine they'd fit instead ("logged under the wrong one?").

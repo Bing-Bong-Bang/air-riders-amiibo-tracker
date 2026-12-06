@@ -14,7 +14,7 @@ import type { Reference } from "../hooks/useReference";
 import { newId } from "../lib/ids";
 import { modeLabel, useMode } from "../lib/mode";
 import { Link, navigate, useLocation } from "../lib/router";
-import { Checkbox, Field, SaveErrorNotice, Select, TextInput, TimeInput } from "../components/form";
+import { Checkbox, Field, SaveErrorNotice, Segmented, Select, TextInput, TimeInput } from "../components/form";
 import { Badge, Button, Card, CardHeader, Notice, Spinner, StatTile, cx } from "../components/ui";
 
 const STATUS: Record<Run["status"], { label: string; tone: "neutral" | "ok" | "bad" | "star" }> = {
@@ -23,6 +23,24 @@ const STATUS: Record<Run["status"], { label: string; tone: "neutral" | "ok" | "b
   forfeit: { label: "Forfeit", tone: "bad" },
   abandoned: { label: "Abandoned", tone: "neutral" },
 };
+
+// ---- speedrun categories ----
+// One format holds both: a run that uses Dragoon or Hydra on any course is
+// a Legendaries run; every other run is in the main category.
+export type RunCategory = "main" | "legendaries";
+const CATEGORY_KEY = "air-riders-tracker.runCategory";
+function useRunCategory(): [RunCategory, (c: RunCategory) => void] {
+  const [value, setValue] = useState<RunCategory>(() => {
+    try { return localStorage.getItem(CATEGORY_KEY) === "legendaries" ? "legendaries" : "main"; } catch { return "main"; }
+  });
+  const set = (c: RunCategory) => { setValue(c); try { localStorage.setItem(CATEGORY_KEY, c); } catch { /* unavailable */ } };
+  return [value, set];
+}
+const legendaryIds = (ref_: Reference) => new Set(ref_.machines.filter(m => m.isLegendary).map(m => m.id));
+const usesLegendary = (races: Race[], leg: Set<ID>) => races.some(r => r.entries.some(e => leg.has(e.machineId)));
+const categoryOf = (info: RunInfo, leg: Set<ID>): RunCategory => (usesLegendary(info.races, leg) ? "legendaries" : "main");
+/** Does this format have the two categories (it allows Dragoon and Hydra)? */
+const hasCategories = (f: Format | undefined) => !!f && f.mode === "air_ride" && f.runStructure.kind === "course_set" && !f.noLegendaries;
 
 const courseIds = (f: Format | undefined) => (f?.runStructure.kind === "course_set" ? f.runStructure.stageIds : []);
 const runTime = (r: Race) => r.entries[0]?.finishTimeMs ?? null;
@@ -137,8 +155,11 @@ function StartRunForm({ ref_, onCancel }: { ref_: Reference; onCancel: () => voi
  * amiibo's own Sum of Best (same amiibo throughout, any machine) is the
  * legal version.
  */
-function SumOfBestCard({ format, rows, ref_, pbMs }: { format: Format; rows: ResultRow[]; ref_: Reference; pbMs: Millis | null }) {
+function SumOfBestCard({ format, rows: allRows, ref_, pbMs, category }: { format: Format; rows: ResultRow[]; ref_: Reference; pbMs: Millis | null; category: RunCategory | null }) {
   const [open, setOpen] = useState(false);
+  // Main category: no Dragoon or Hydra. Legendaries: any machine goes.
+  const leg = legendaryIds(ref_);
+  const rows = category === "main" ? allRows.filter(r => !leg.has(r.entry.machineId)) : allRows;
   const stageIds = courseIds(format);
   const baseline = new Set(ref_.profiles.filter(p => p.isBaseline).map(p => p.id));
   type Best = { ms: Millis; profileId: ID; machineId: ID; racedAt: string };
@@ -165,7 +186,7 @@ function SumOfBestCard({ format, rows, ref_, pbMs }: { format: Format; rows: Res
   return (
     <Card>
       <CardHeader
-        title={`Sum of Best · ${format.name}`}
+        title={`Sum of Best · ${format.name}${category === "legendaries" ? " · Legendaries" : category === "main" ? " · main category" : ""}`}
         subtitle="The fastest possible run if every course went as well as your best time there. Counted races only (runs, trials you kept, logged races)."
       />
       <div className="grid gap-3 md:grid-cols-3">
@@ -231,12 +252,17 @@ export function RunsPage() {
   const data = useRunData(mode);
   const core = useLiveQuery(() => loadCoreRows(mode), [mode], ["races", "testSets", "runs"]);
   const [starting, setStarting] = useState(false);
+  const [category, setCategory] = useRunCategory();
 
   if (error || data.error) return <Notice tone="bad" title="Couldn't load runs">{(error ?? data.error)?.message}</Notice>;
   if (loading || data.loading || !ref_ || !data.data) return <Spinner />;
 
   const runFormats = ref_.formats.filter(f => !f.isArchived && f.runStructure.kind === "course_set");
-  const infos = data.data;
+  const leg = legendaryIds(ref_);
+  const split = runFormats.some(hasCategories);
+  // Runs in a two-category format show under their category; other formats always show.
+  const inView = (i: RunInfo) => !split || !hasCategories(ref_.formatById.get(i.run.formatId)) || categoryOf(i, leg) === category;
+  const infos = data.data.filter(inView);
   const name = (run: Run) => (run.racer.kind === "amiibo" ? ref_.profileById.get(run.racer.profileId)?.nickname : "?") ?? "?";
   const sections: [string, RunInfo[]][] = [
     ["In progress", infos.filter(i => i.run.status === "in_progress").sort((a, b) => b.run.startedAt.localeCompare(a.run.startedAt))],
@@ -257,10 +283,19 @@ export function RunsPage() {
         <Notice title={`No ${modeLabel(mode)} full-run formats`}>Create a format and choose "Full run" under How races group. <Link to="formats" className="font-semibold text-air-400 underline">Formats</Link></Notice>
       )}
       {starting && <StartRunForm ref_={ref_} onCancel={() => setStarting(false)} />}
+      {split && (
+        <div className="flex flex-wrap items-center gap-3">
+          <Segmented label="Speedrun category" value={category} onChange={setCategory}
+            options={[{ value: "main", label: "Main category" }, { value: "legendaries", label: "Legendaries" }]} />
+          <span className="text-sm text-night-400">
+            {category === "main" ? "Runs and best times without Dragoon or Hydra." : "Runs that used Dragoon or Hydra on any course; best times on any machine."}
+          </span>
+        </div>
+      )}
       {runFormats.map(f => {
         const pb = infos.filter(i => i.run.formatId === f.id && i.run.status === "complete" && i.totalMs !== null)
           .reduce<Millis | null>((m, i) => (m === null || Number(i.totalMs) < m ? i.totalMs : m), null);
-        return core.data ? <SumOfBestCard key={f.id} format={f} rows={core.data.get(f.id) ?? []} ref_={ref_} pbMs={pb} /> : null;
+        return core.data ? <SumOfBestCard key={f.id} format={f} rows={core.data.get(f.id) ?? []} ref_={ref_} pbMs={pb} category={hasCategories(f) ? category : null} /> : null;
       })}
       {infos.length === 0 && !starting && runFormats.length > 0 && <Notice title="No runs yet">Start one to track a full attempt course by course.</Notice>}
       {sections.filter(([, list]) => list.length).map(([title, list]) => (
@@ -470,7 +505,10 @@ export function RunPage() {
   const courses = courseIds(format);
   const remaining = courses.filter(c => !info.byStage.has(c));
   const name = run.racer.kind === "amiibo" ? ref_.profileById.get(run.racer.profileId)?.nickname : "?";
-  const { pb, best, sumOfBest } = benchmarks(format, (all.data ?? []).filter(i => i.run.formatId === run.formatId), run.id);
+  // Compare with runs of the same category (main or Legendaries) when the format has both.
+  const leg = legendaryIds(ref_);
+  const sameCategory = (i: RunInfo) => !hasCategories(format) || categoryOf(i, leg) === categoryOf(info, leg);
+  const { pb, best, sumOfBest } = benchmarks(format, (all.data ?? []).filter(i => i.run.formatId === run.formatId && sameCategory(i)), run.id);
   const pbTimes = pb ? new Map([...pb.byStage].map(([k, r]) => [k, runTime(r)])) : null;
 
   // PB comparison: delta over the courses done so far (same courses in the PB run).
@@ -485,7 +523,7 @@ export function RunPage() {
         <div className="mt-1 flex flex-wrap items-end justify-between gap-3">
           <div>
             <h1 className="text-3xl font-bold">{name ? (name.endsWith("s") ? `${name}' run` : `${name}'s run`) : "Run"}</h1>
-            <p className="mt-1 text-night-300">{format?.name} · started {new Date(run.startedAt).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</p>
+            <p className="mt-1 text-night-300">{format?.name}{hasCategories(format) ? (categoryOf(info, leg) === "legendaries" ? " · Legendaries category" : " · main category") : ""} · started {new Date(run.startedAt).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</p>
           </div>
           <Badge tone={STATUS[run.status].tone}>{STATUS[run.status].label}{run.forfeitReason ? `: ${run.forfeitReason}` : ""}</Badge>
         </div>

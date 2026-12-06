@@ -1709,9 +1709,7 @@ export const SEED_MACHINES: Pick<Machine, "name" | "isLegendary" | "hasAmiibo">[
 export const SOLO_AMIIBO_FORMAT_TEMPLATE = {
   mode: "air_ride" as TrackedMode,
   name: "Solo amiibo — All Courses (IGT)",
-  /** The main category bans Legendary machines; the Legendaries category is its own format. */
-  noLegendaries: true,
-  legendaryName: "Solo amiibo — All Courses, Legendaries (IGT)",
+  // Dragoon and Hydra are allowed; the Runs page keeps Legendary runs as their own category.
   settings: {
     gameTempo: "normal",
     numberOfRiders: 2,
