@@ -4,6 +4,10 @@ All notable changes are listed here. Versions follow [semantic versioning](https
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-06
+
+One speedrun format again, a smarter Log race page, fixing many races at once, and Kirby switching specials.
+
 ### Changed
 - **One solo speedrun format again.** *Solo amiibo — All Courses (IGT)* allows Dragoon and Hydra, so everything can be logged in one place. The Runs page has a *Main category / Legendaries* switch: a run that used a Legendary machine on any course is a Legendaries run, and PB, Sum of Best and the run lists keep the two apart (main = no Dragoon or Hydra). Rankings and course pages already keep them apart with *Include Dragoon & Hydra*. Races, runs and sessions in the separate Legendaries format move back in automatically, and that format is archived.
 

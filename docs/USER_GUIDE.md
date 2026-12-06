@@ -44,12 +44,16 @@ Each mode starts with:
   - **Air Ride:** Normal tempo, 2–6 riders, Laps, default laps, retirement off, assists off, enemies on.
   - **Top Ride:** Normal tempo, 2–8 riders, default laps (4, except Mountain and Nova at 2), items Normal, item restrictions Normal, features All, anti-reverse On, boost assist Weak.
 - **Solo amiibo — All Courses / All Stages (IGT):** the solo world-record category. One amiibo plus one required level 1 Kirby (pink) CPU on Warp Star at maximum handicap; every course once, in any order; times summed; no glitches; video required.
-  - **Air Ride:** boost and special assist off, enemies on, no Legendary machines (Dragoon, Hydra). Runs with them go in their own category, **Solo amiibo — All Courses, Legendaries (IGT)**, with the same rules otherwise.
+  - **Air Ride:** boost and special assist off, enemies on. Dragoon and Hydra can be logged here, but a run that uses one on any course counts for the **Legendaries** category. The Runs page has a *Main category / Legendaries* switch, so PB and Sum of Best never mix the two.
   - **Top Ride:** items Off, features Limited, anti-reverse On, boost assist Off.
 
 ### Logging races
 
 **Log race:** pick format, course, amiibo and machine, type the time (`01:25.72`, `1:25.72` or `012572`) and press Enter. The setup stays, so the next race is just another time and Enter.
+
+- **Kirby colors:** a Kirby amiibo gets a *Color this race* box, to try another special for a few races. Those races count for that color's Kirby, not the amiibo's own stats. To change a Kirby's special for good, use *Switch to another special* in its Edit panel on the Amiibo page; its earlier races stay linked as an earlier setup.
+- **The side panel** shows *This setup* (races so far, usual time, best, a trend line, and how small a gap its races can prove) and the recent race list. Click a race to edit, uncount or delete it. Times far off their setup's usual get a ⚠ and a hint like "fits Nebula Belt — logged under the wrong one?".
+- **Fixing mistakes:** tick races in the side list or on the **Races** page (Shift-click ticks a run), then *Fix…* to change their course, amiibo, machine or Kirby color together.
 
 - **Places:** in multi-racer formats, set *Riders in this race* (CPUs included) and each racer's place. Ties work like the game: two tied for 1st are 1st, 1st, 3rd; two tied for 3rd are 1st, 2nd, 3rd, 3rd.
 - **Retired:** tick it for a racer that dropped out. It only appears in formats where retiring is possible.

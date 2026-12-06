@@ -1,7 +1,7 @@
 {
   "name": "air-riders-amiibo-tracker",
   "private": true,
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Find the fastest Kirby Air Riders amiibo setups: log races, City Trial matches and stadiums, and get honest, uncertainty-aware rankings.",
   "author": {
     "name": "Air Riders Stat Tracker contributors"

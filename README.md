@@ -73,7 +73,7 @@ Everything stays on your computer. There's no account, no server and no tracking
 - **Grand Prix rankings:** expected points per amiibo + machine under your tournament's points table, including a doubled final race, with Legendary and regular machines kept in separate pools.
 - **Best picks:** the best combo for every course (settled / likely / needs data), a full-run planner, and a *test next* list of the races most likely to change a pick.
 - **Sessions:** group a night of testing and get that batch's own stats.
-- **Runs, PBs and Sum of Best** for full-run speedrun formats, with the solo speedrun split into a main category (no Dragoon or Hydra) and a Legendaries category.
+- **Runs, PBs and Sum of Best** for full-run speedrun formats, with the solo speedrun's two categories (main, and Legendaries for runs with Dragoon or Hydra) kept apart in one format.
 - **Logs what the game allows:** tied places, one *Kirby* with its color and special, and an *Include Dragoon & Hydra* switch shared across every stats page.
 - **Records, course pages, machine pages and amiibo stat pages**, with notes and a *Copy summary* button for Discord.
 - **Baseline (Balanced) amiibo** as a control group, to measure what training actually buys.
