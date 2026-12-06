@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { getAll } from "../db/database";
-import { createProfile, setProfileStatus, updateProfile } from "../db/repo";
+import { createProfile, setProfileStatus, switchKirbySpecial, updateProfile } from "../db/repo";
 import { kirbyColors } from "../domain/schema";
 import type { FigurePlayerProfile, FigurePlayerSnapshot, ID, Rider } from "../domain/schema";
 import { useLiveQuery } from "../hooks/useLiveQuery";
@@ -64,7 +64,7 @@ function ProfileFields({ d, set, idPrefix, kirbyRider }: { d: ProfileDraft; set:
         <div className="space-y-3 rounded-xl border border-night-700 p-3">
           {colors.length > 1 && (
             <Field label="Color" htmlFor={`${idPrefix}-color`} className="sm:max-w-xs"
-              hint={`Both give ${specialName(kirbyRider)}. A different special would mean a different rider, so that can't be changed here.`}>
+              hint={`Both give ${specialName(kirbyRider)}. For another special, use "Switch to another special" below.`}>
               <Select id={`${idPrefix}-color`} value={d.kirbyColor} onChange={e => set({ ...d, kirbyColor: e.target.value })}>
                 <option value="">Not set</option>
                 {colors.map(c => <option key={c} value={c}>{c}</option>)}
@@ -219,6 +219,55 @@ function EditProfileForm({ profile, latest, kirbyRider, onDone }: { profile: Fig
   );
 }
 
+/** The color it's set to, e.g. "Red", or "Red or Purple" when not recorded. */
+const colorOf = (profile: FigurePlayerProfile, rider: Rider | undefined) => profile.kirbyColor ?? kirbyColors(rider).join(" or ");
+
+/**
+ * A Kirby switching to a color with another special: the old setup is kept
+ * (retired, linked), and the amiibo carries on under the same name.
+ */
+function SwitchSpecial({ profile, rider, ref_, races, onDone }: {
+  profile: FigurePlayerProfile; rider: Rider; ref_: Reference; races: number; onDone: () => void;
+}) {
+  const options = kirbyColorOptions(ref_.riders).filter(o => o.rider.id !== rider.id);
+  const [color, setColor] = useState("");
+  const [error, setError] = useState<unknown>(null);
+  const [busy, setBusy] = useState(false);
+  const to = options.find(o => o.color === color);
+  const now = `${colorOf(profile, rider)} (${specialName(rider)})`;
+  const go = async () => {
+    setBusy(true);
+    setError(null);
+    try { await switchKirbySpecial(profile.id, color); onDone(); } catch (err) { setError(err); setBusy(false); }
+  };
+  return (
+    <div className="space-y-3 rounded-xl border border-air-500/30 bg-air-500/5 p-4">
+      <h3 className="font-semibold">Switch {profile.nickname} to another special</h3>
+      <p className="text-sm text-night-300">
+        A color with a different special makes {profile.nickname} race differently, so its stats start fresh for the new special.
+        Nothing is lost: it keeps its name, personality, goal and notes, and its {races} race{races === 1 ? "" : "s"} as {now} stay saved,
+        linked on its card as an earlier setup you can open any time.
+      </p>
+      <p className="text-sm text-night-400">
+        Why not keep one set of stats? Two Kirbys with different specials are different racers. Mixed together, the numbers
+        wouldn't describe either one. Just trying a few races? Use <em>Color this race</em> on the Log page instead; no switch needed.
+      </p>
+      <div className="flex flex-wrap items-end gap-2">
+        <Field label="New color" htmlFor={`sw-${profile.id}`} className="sm:max-w-xs">
+          <Select id={`sw-${profile.id}`} value={color} onChange={e => setColor(e.target.value)}>
+            <option value="">Choose…</option>
+            {options.map(o => <option key={o.color} value={o.color}>{o.color} · {specialName(o.rider)}</option>)}
+          </Select>
+        </Field>
+        <Button variant="primary" onClick={go} disabled={!to || busy}>
+          {busy ? "Switching…" : to ? `Switch to ${to.color} (${specialName(to.rider)})` : "Switch"}
+        </Button>
+      </div>
+      <SaveErrorNotice error={error} />
+    </div>
+  );
+}
+
 /** Two-step retire: open this panel, then type the amiibo's name to confirm. */
 function RetireConfirm({ profile, totalRaces, onCancel }: { profile: FigurePlayerProfile; totalRaces: number; onCancel: () => void }) {
   const [typed, setTyped] = useState("");
@@ -249,8 +298,10 @@ function RetireConfirm({ profile, totalRaces, onCancel }: { profile: FigurePlaye
   );
 }
 
-function ProfileCard({ profile, ref_, raceCounts }: {
-  profile: FigurePlayerProfile; ref_: Reference; raceCounts: { air_ride: number; top_ride: number };
+type Counts = { air_ride: number; top_ride: number };
+
+function ProfileCard({ profile, ref_, raceCounts, countOf }: {
+  profile: FigurePlayerProfile; ref_: Reference; raceCounts: Counts; countOf: (id: ID) => Counts;
 }) {
   const [panel, setPanel] = useState<"none" | "edit" | "retire">("none");
   const [showHistory, setShowHistory] = useState(false);
@@ -259,6 +310,12 @@ function ProfileCard({ profile, ref_, raceCounts }: {
   const latest = versions[0];
   const rider = ref_.riderById.get(profile.riderId);
   const retired = profile.status === "retired";
+  // Earlier setups (a Kirby that switched special), oldest first, and what this one became.
+  const earlier: FigurePlayerProfile[] = [];
+  for (let p = ref_.profileById.get(profile.derivedFromProfileId ?? ""); p && earlier.length < 20; p = ref_.profileById.get(p.derivedFromProfileId ?? "")) earlier.unshift(p);
+  const became = ref_.profiles.find(p => p.derivedFromProfileId === profile.id);
+  const setupLabel = (p: FigurePlayerProfile) => riderLabel(ref_.riderById.get(p.riderId), p).replace(/^Kirby · /, "");
+  const racesOf = (p: FigurePlayerProfile) => { const c = countOf(p.id); return c.air_ride + c.top_ride; };
 
   const reactivate = async () => {
     setError(null);
@@ -291,6 +348,25 @@ function ProfileCard({ profile, ref_, raceCounts }: {
         {latest && <><dt className="text-night-400">Version</dt><dd>{snapshotLabel(latest)}</dd></>}
       </dl>
       {profile.notes && <p className="mt-2 whitespace-pre-wrap text-sm text-night-300">{profile.notes}</p>}
+      {earlier.length > 0 && (
+        <div className="mt-3 rounded-xl bg-night-850 px-4 py-3 text-sm">
+          <p className="text-night-400">Earlier setups (their stats are kept separate):</p>
+          <ul className="mt-1 space-y-0.5">
+            {earlier.map(p => (
+              <li key={p.id}>
+                {setupLabel(p)} · {racesOf(p)} race{racesOf(p) === 1 ? "" : "s"} ·{" "}
+                <Link to="stats" params={{ profile: p.id }} className="text-air-400 hover:underline">stats →</Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {became && (
+        <p className="mt-3 text-sm text-night-300">
+          Switched to {setupLabel(became)}.{" "}
+          <Link to="stats" params={{ profile: became.id }} className="text-air-400 hover:underline">Its stats now →</Link>
+        </p>
+      )}
       {!retired && <ProficiencyLine profile={profile} />}
 
       <div className="mt-4 flex flex-wrap gap-2">
@@ -308,7 +384,14 @@ function ProfileCard({ profile, ref_, raceCounts }: {
       </div>
       <div className="mt-3"><SaveErrorNotice error={error} /></div>
 
-      {panel === "edit" && <EditProfileForm profile={profile} latest={latest} kirbyRider={rider?.characterGroup === "Kirby" ? rider : undefined} onDone={() => setPanel("none")} />}
+      {panel === "edit" && (
+        <>
+          <EditProfileForm profile={profile} latest={latest} kirbyRider={rider?.characterGroup === "Kirby" ? rider : undefined} onDone={() => setPanel("none")} />
+          {!retired && rider?.characterGroup === "Kirby" && (
+            <div className="mt-4"><SwitchSpecial profile={profile} rider={rider} ref_={ref_} races={raceCounts.air_ride + raceCounts.top_ride} onDone={() => setPanel("none")} /></div>
+          )}
+        </>
+      )}
       {panel === "retire" && !retired && (
         <RetireConfirm profile={profile} totalRaces={raceCounts.air_ride + raceCounts.top_ride} onCancel={() => setPanel("none")} />
       )}
@@ -355,6 +438,7 @@ export function AmiiboPage() {
   const active = ref_.profiles.filter(p => p.status === "active");
   const retired = ref_.profiles.filter(p => p.status === "retired");
   const zero = { air_ride: 0, top_ride: 0 };
+  const countOf = (id: ID) => counts.data?.get(id) ?? zero;
 
   return (
     <div className="space-y-6">
@@ -373,7 +457,7 @@ export function AmiiboPage() {
       )}
 
       <div className="grid gap-4 lg:grid-cols-2">
-        {active.map(p => <ProfileCard key={p.id} profile={p} ref_={ref_} raceCounts={counts.data?.get(p.id) ?? zero} />)}
+        {active.map(p => <ProfileCard key={p.id} profile={p} ref_={ref_} raceCounts={countOf(p.id)} countOf={countOf} />)}
       </div>
 
       {retired.length > 0 && (
@@ -383,7 +467,7 @@ export function AmiiboPage() {
           </Button>
           {showRetired && (
             <div className="mt-4 grid gap-4 lg:grid-cols-2">
-              {retired.map(p => <ProfileCard key={p.id} profile={p} ref_={ref_} raceCounts={counts.data?.get(p.id) ?? zero} />)}
+              {retired.map(p => <ProfileCard key={p.id} profile={p} ref_={ref_} raceCounts={countOf(p.id)} countOf={countOf} />)}
             </div>
           )}
         </div>

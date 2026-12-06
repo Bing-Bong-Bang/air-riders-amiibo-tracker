@@ -9,7 +9,7 @@
 
 import { computeGaps, kirbyColors } from "../domain/schema";
 import type {
-  FigurePlayerProfile, FigurePlayerSnapshot, Format, ID, Race, Run, Session, TestSet, TrackedMode,
+  FigurePlayerProfile, FigurePlayerSnapshot, Format, ID, Race, Rider, Run, Session, TestSet, TrackedMode,
 } from "../domain/schema";
 import { newRecordBase, nowIso } from "../lib/ids";
 import { STORE_NAMES, runWrite } from "./database";
@@ -149,6 +149,52 @@ export async function updateProfile(
       kirbyColor: patch.kirbyColor || undefined,
       updatedAt: nowIso(),
     }));
+  });
+}
+
+/**
+ * A Kirby amiibo switches to a color with another special. Its races so
+ * far stay with the old profile, which is retired; the amiibo carries on
+ * as a new profile with the same name, linked back to the old one
+ * (`derivedFromProfileId`), so its history stays traceable and its
+ * stats never mix two specials. Returns the new profile.
+ */
+export async function switchKirbySpecial(id: ID, newColor: string): Promise<FigurePlayerProfile> {
+  return runWrite(["figurePlayerProfiles", "figurePlayerSnapshots", "riders"], async tx => {
+    const old = await tx.get("figurePlayerProfiles", id);
+    if (!old) throw new SaveError(["That amiibo no longer exists."]);
+    if (old.status !== "active") throw new SaveError(["Reactivate this amiibo first."]);
+    const riders = await tx.getAll("riders");
+    const from = riders.find(r => r.id === old.riderId);
+    const to = riders.find(r => r.characterGroup === "Kirby" && kirbyColors(r).includes(newColor));
+    if (!from || from.characterGroup !== "Kirby") throw new SaveError(["Only a Kirby can change color."]);
+    if (!to) throw new SaveError([`${newColor} isn't a Kirby color.`]);
+    if (to.id === from.id) throw new SaveError([`${newColor} gives the same special, so just change the color in Edit.`]);
+
+    const at = nowIso();
+    await tx.put("figurePlayerProfiles", { ...old, status: "retired", retiredAt: at, updatedAt: at });
+    const special = (r: Rider) => /\(([^)]+)\)/.exec(r.name)?.[1] ?? r.name;
+    const oldColor = old.kirbyColor ?? kirbyColors(from).join(" or ");
+    const next = parseOrThrow(profileSchema, {
+      ...newRecordBase(),
+      riderId: to.id,
+      nickname: old.nickname,
+      personality: old.personality,
+      trainingGoal: old.trainingGoal,
+      notes: old.notes,
+      isBaseline: old.isBaseline,
+      swordKirby: old.swordKirby,
+      kirbyColor: newColor,
+      machineProficiency: old.machineProficiency,
+      figureId: old.figureId,
+      derivedFromProfileId: old.id,
+      status: "active",
+    });
+    await tx.put("figurePlayerProfiles", next);
+    await tx.put("figurePlayerSnapshots", buildSnapshot(next.id, 1, {
+      trainingSinceLast: `Switched from ${oldColor} (${special(from)}) to ${newColor} (${special(to)})`,
+    }));
+    return next;
   });
 }
 
