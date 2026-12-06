@@ -26,8 +26,8 @@ const STATUS_LABEL: Record<FinishStatus, string> = { finished: "Finished", retir
 
 function tableRowsFor(rows: ResultRow[], medians: Map<ID, Millis>, format: Format | undefined, ref_: Reference) {
   return rankSummaries(groupsOf(rows).map(g => summarize(g.id, rows.filter(r => groupKey(r) === g.id), medians, () => format))).map(s => {
-    const [profileId, machineId] = s.key.split("|");
-    const g = { id: s.key, profileId, machineId };
+    const [profileId, machineId, riderId] = s.key.split("|");
+    const g = { id: s.key, profileId, machineId, riderId };
     return { id: s.key, label: groupName(g, ref_), sub: groupSub(g, ref_), summary: s };
   });
 }
