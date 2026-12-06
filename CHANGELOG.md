@@ -4,6 +4,9 @@ All notable changes are listed here. Versions follow [semantic versioning](https
 
 ## [Unreleased]
 
+### Added
+- **Switch a Kirby to another special.** Edit on a Kirby amiibo has *Switch to another special*. The amiibo keeps its name, personality, goal and notes, and its races so far stay saved as an earlier setup, linked on its card with their own stats. New races build fresh stats for the new special, so two specials never mix. The editor explains why.
+
 ## [0.3.0] - 2026-12-06
 
 ### Added
