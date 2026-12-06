@@ -4,7 +4,7 @@ import { getAll, getAllByIndex, getById } from "../db/database";
 import { saveRace } from "../db/repo";
 import type { RaceInput } from "../db/repo";
 import { allowsRetirement, formatGameTime, formatGap, cpuSetupText, kirbyColors, maxRidersFor, sameFigure } from "../domain/schema";
-import type { FinishStatus, Format, ID, Millis, Placement, Race, RaceEntry, Rider, Session, Stage, TrackedMode } from "../domain/schema";
+import type { FinishStatus, Format, ID, Millis, Placement, Race, Rider, Session, Stage, TrackedMode } from "../domain/schema";
 import { newId } from "../lib/ids";
 import { useLiveQuery } from "../hooks/useLiveQuery";
 import { racerLabel, snapshotLabel, useReference } from "../hooks/useReference";
@@ -12,7 +12,8 @@ import type { Reference } from "../hooks/useReference";
 import { modeLabel, useMode } from "../lib/mode";
 import { Link, navigate, useLocation } from "../lib/router";
 import { Checkbox, Field, SaveErrorNotice, Select, TextArea, TimeInput } from "../components/form";
-import { Badge, Button, Card, CardHeader, Notice, Spinner, cx } from "../components/ui";
+import { Badge, Button, Card, Notice, Spinner, cx } from "../components/ui";
+import { LogSidebar } from "./logSidebar";
 
 // -------------------------------------------------------------
 // Draft state
@@ -262,11 +263,11 @@ function SeatEditor({ seat, index, total, format, stage, ref_, onChange, timeRef
         </Field>
         {colorOptions.length > 0 && profile && (
           <Field label="Color this race" htmlFor={`${pid}-color`}
-            hint={raced !== profile.riderId ? `Counts for ${ref_.riderById.get(raced)?.name ?? "that Kirby"}, not ${profile.nickname}'s own stats` : "Change it to test another special"}>
+            hint={raced !== profile.riderId ? `Counts for ${ref_.riderById.get(raced)?.name ?? "that Kirby"}, not ${profile.nickname}'s own stats` : "Its usual color. Change it to test another special"}>
             <Select id={`${pid}-color`} value={raced} onChange={e => set("riderId", e.target.value === profile.riderId ? "" : e.target.value)}>
               {colorOptions.map(r => (
                 <option key={r.id} value={r.id}>
-                  {(r.id === profile.riderId && profile.kirbyColor ? profile.kirbyColor : kirbyColors(r).join(" or "))} · {specialOf(r)}{r.id === profile.riderId ? " (usual)" : ""}
+                  {(r.id === profile.riderId && profile.kirbyColor ? profile.kirbyColor : kirbyColors(r).join("/"))} · {specialOf(r)}
                 </option>
               ))}
             </Select>
@@ -334,61 +335,13 @@ function SeatEditor({ seat, index, total, format, stage, ref_, onChange, timeRef
 }
 
 // -------------------------------------------------------------
-// Recent races on this stage
-// -------------------------------------------------------------
-
-function RecentPanel({ formatId, stageId, ref_, highlightId, session }: { formatId: ID; stageId: ID; ref_: Reference; highlightId: ID | null; session: Session | null }) {
-  const { data } = useLiveQuery(
-    async () => (session ? getAllByIndex("races", "sessionId", session.id)
-      : formatId && stageId ? getAllByIndex("races", "formatId_stageId", [formatId, stageId]) : []),
-    [formatId, stageId, session?.id], ["races"],
-  );
-  const races = (data ?? []).slice().sort((a, b) => b.racedAt.localeCompare(a.racedAt));
-  const counted = races.filter(r => session || r.includeInStats).flatMap(r => r.entries.filter(e => e.includeInStats && e.finishTimeMs !== null));
-  const best = counted.reduce<RaceEntry | null>((b, e) => (!b || Number(e.finishTimeMs) < Number(b.finishTimeMs) ? e : b), null);
-  const stage = ref_.stageById.get(stageId);
-  const who = (e: RaceEntry) => {
-    const name = e.racer.kind === "amiibo" ? racerLabel(ref_, e.racer.profileId, e.riderId) : "Player";
-    return `${name} · ${ref_.machineById.get(e.machineId)?.name ?? "?"}`;
-  };
-
-  return (
-    <Card>
-      <CardHeader title={session ? session.name : stage ? stage.name : "Recent races"}
-        subtitle={session ? `${races.length} race${races.length === 1 ? "" : "s"} in this session` : `${races.length} race${races.length === 1 ? "" : "s"} in this format`} />
-      {best && (
-        <div className="mb-4 rounded-xl border border-star-400/30 bg-star-400/5 px-4 py-3">
-          <div className="text-xs font-semibold uppercase tracking-wider text-star-400">{session ? "Best in this session" : "Best counted time"}</div>
-          <div className="font-mono text-2xl font-semibold tabular">{formatGameTime(best.finishTimeMs)}</div>
-          <div className="text-sm text-night-300">{who(best)}</div>
-        </div>
-      )}
-      {races.length === 0 ? (
-        <p className="text-sm text-night-400">Nothing logged here yet.</p>
-      ) : (
-        <ul className="space-y-1.5">
-          {races.slice(0, 10).map(r => (
-            <li key={r.id} className={cx("rounded-lg px-3 py-2 text-sm", r.id === highlightId ? "bg-ok-400/10 ring-1 ring-ok-400/40" : "bg-night-850", !r.includeInStats && "opacity-50")}>
-              {r.entries.map(e => (
-                <div key={e.id} className="flex justify-between gap-2">
-                  <span className="truncate text-night-300">{e.placement ? `${e.placement}. ` : ""}{who(e)}</span>
-                  <span className="font-mono tabular">{e.finishTimeMs !== null ? formatGameTime(e.finishTimeMs) : e.status === "finished" ? "—" : STATUS_LABEL[e.status]}</span>
-                </div>
-              ))}
-            </li>
-          ))}
-        </ul>
-      )}
-    </Card>
-  );
-}
-
-// -------------------------------------------------------------
 // Page
 // -------------------------------------------------------------
 
-function LogRaceForm({ mode, ref_, editRace, presetProfileId, presetSessionId }: {
+function LogRaceForm({ mode, ref_, editRace, presetProfileId, presetSessionId, backTo = "races" }: {
   mode: TrackedMode; ref_: Reference; editRace: Race | null; presetProfileId: ID | null; presetSessionId: ID | null;
+  /** Where to go after editing a race: the Races page, or back to logging. */
+  backTo?: "races" | "log";
 }) {
   const allSessionsQ = useLiveQuery(() => getAll("sessions"), [], ["sessions"]);
   const sessionsQ = { data: allSessionsQ.data?.filter(s => s.status !== "complete") };
@@ -497,7 +450,7 @@ function LogRaceForm({ mode, ref_, editRace, presetProfileId, presetSessionId }:
     try {
       const race = await saveRace(input);
       if (editRace) {
-        navigate("races");
+        navigate(backTo);
         return;
       }
       storeSetup(mode, d);
@@ -521,7 +474,7 @@ function LogRaceForm({ mode, ref_, editRace, presetProfileId, presetSessionId }:
   }).join(" · ");
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+    <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
       <form onSubmit={submit} className="space-y-6" noValidate>
         {(openSessions.length > 0 || session) && !editRace && (
           <Card className={cx("p-4", session && "border-air-500/40 bg-air-500/5")}>
@@ -624,13 +577,14 @@ function LogRaceForm({ mode, ref_, editRace, presetProfileId, presetSessionId }:
           {(session || editRace?.sessionId) && (
             <Checkbox checked={d.include} onChange={v => setD(prev => ({ ...prev, include: v }))} label="Counts in records" />
           )}
-          {editRace && <Button variant="ghost" onClick={() => navigate("races")}>Cancel</Button>}
+          {editRace && <Button variant="ghost" onClick={() => navigate(backTo)}>Cancel</Button>}
           <span className="text-xs text-night-400">Enter in a time box saves</span>
         </div>
       </form>
 
       <aside className="lg:sticky lg:top-20 lg:self-start">
-        <RecentPanel formatId={d.formatId} stageId={d.stageId} ref_={ref_} highlightId={saved?.id ?? null} session={session} />
+        <LogSidebar formatId={d.formatId} stageId={d.stageId} ref_={ref_} highlightId={saved?.id ?? null} session={session}
+          setup={{ profileId: d.seats[0]?.profileId ?? "", riderId: d.seats[0]?.riderId ?? "", machineId: d.seats[0]?.machineId ?? "" }} />
       </aside>
     </div>
   );
@@ -671,7 +625,7 @@ export function LogRacePage() {
       ) : edit.data && edit.data.mode !== mode ? (
         <Spinner />
       ) : (
-        <LogRaceForm key={`${mode}-${editId ?? "new"}-${presetProfileId ?? ""}-${presetSessionId ?? ""}`} mode={mode} ref_={ref_} editRace={edit.data ?? null} presetProfileId={presetProfileId} presetSessionId={presetSessionId} />
+        <LogRaceForm key={`${mode}-${editId ?? "new"}-${presetProfileId ?? ""}-${presetSessionId ?? ""}`} mode={mode} ref_={ref_} editRace={edit.data ?? null} presetProfileId={presetProfileId} presetSessionId={presetSessionId} backTo={params.get("back") === "log" ? "log" : "races"} />
       )}
       {!edit.data && <Badge>Tip: type times like 01:25.72, 1:25.72 or just 012572</Badge>}
     </div>

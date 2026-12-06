@@ -365,6 +365,66 @@ export async function setRaceIncluded(id: ID, includeInStats: boolean): Promise<
   });
 }
 
+/** One fix applied to many races at once. Leave a field out to keep it. */
+export interface RaceFix {
+  stageId?: ID;
+  /** Whose entry to change; needed only when a race logs more than one amiibo. */
+  forProfileId?: ID;
+  /** Move the entry to another amiibo (its latest version). */
+  profileId?: ID;
+  machineId?: ID;
+  /** The rider raced as, i.e. a Kirby's color. */
+  riderId?: ID;
+}
+
+/**
+ * Fix a batch of races in one go (e.g. a run of races logged on the wrong
+ * course or machine). All or nothing: if any race would break a rule,
+ * nothing changes and every problem is listed.
+ */
+export async function fixRaces(ids: ID[], fix: RaceFix): Promise<number> {
+  return runWrite(STORE_NAMES, async tx => {
+    const L = await readLookups(tx);
+    const at = nowIso();
+    const problems: string[] = [];
+    const updated: Race[] = [];
+    const latestSnap = (profileId: ID) =>
+      [...L.snapshots.values()].filter(s => s.profileId === profileId).sort((a, b) => b.version - a.version)[0];
+    for (let i = 0; i < ids.length; i++) {
+      const id = ids[i];
+      const race = await tx.get("races", id);
+      const where = `Race ${i + 1} (${race ? L.stages.get(race.stageId)?.name ?? "?" : "?"})`;
+      if (!race) { problems.push(`${where} no longer exists.`); continue; }
+      if (fix.stageId && race.runId && fix.stageId !== race.stageId) { problems.push(`${where} is part of a full run, so its course can't be changed here.`); continue; }
+      const amiibo = race.entries.filter(e => e.racer.kind === "amiibo");
+      const targets = fix.forProfileId
+        ? amiibo.filter(e => e.racer.kind === "amiibo" && e.racer.profileId === fix.forProfileId)
+        : amiibo.length === 1 ? amiibo : [];
+      const changesEntry = fix.profileId || fix.machineId || fix.riderId;
+      if (changesEntry && !targets.length) { problems.push(`${where}: pick which amiibo to change.`); continue; }
+      const entries = race.entries.map(e => {
+        if (!targets.includes(e) || e.racer.kind !== "amiibo") return e;
+        let next = { ...e };
+        if (fix.profileId && fix.profileId !== e.racer.profileId) {
+          const p = L.profiles.get(fix.profileId);
+          const snap = latestSnap(fix.profileId);
+          if (!p || !snap) { problems.push(`${where}: that amiibo doesn't exist.`); return e; }
+          next = { ...next, racer: { ...e.racer, profileId: p.id, snapshotId: snap.id }, riderId: p.riderId };
+        }
+        if (fix.machineId) next.machineId = fix.machineId;
+        if (fix.riderId) next.riderId = fix.riderId;
+        return next;
+      });
+      const r = parseOrThrow(raceSchema, { ...race, stageId: fix.stageId ?? race.stageId, entries, updatedAt: at });
+      problems.push(...checkRace(r, L, where));
+      updated.push(r);
+    }
+    if (problems.length) throw new SaveError(problems.slice(0, 12).concat(problems.length > 12 ? [`…and ${problems.length - 12} more.`] : []));
+    for (const r of updated) await tx.put("races", r);
+    return updated.length;
+  });
+}
+
 export async function deleteRace(id: ID): Promise<void> {
   await runWrite(["races"], async tx => { await tx.delete("races", id); });
 }

@@ -10,6 +10,7 @@ import { modeLabel, useMode } from "../lib/mode";
 import { Link, navigate } from "../lib/router";
 import { SaveErrorNotice, Select, TextInput } from "../components/form";
 import { Badge, Button, Card, Notice, Spinner, cx } from "../components/ui";
+import { RaceFixPanel } from "../components/RaceFix";
 
 const PAGE = 50;
 const STATUS: Record<RaceEntry["status"], string> = { finished: "", retired: "Retired", dnf: "DNF", dq: "DQ" };
@@ -45,6 +46,11 @@ export function RacesPage() {
   const [query, setQuery] = useState("");
   const [shown, setShown] = useState(PAGE);
   const [actionError, setActionError] = useState<unknown>(null);
+  // Ticked races, to fix several at once.
+  const [picked, setPicked] = useState<ID[]>([]);
+  const [anchor, setAnchor] = useState<number | null>(null);
+  const [fixing, setFixing] = useState(false);
+  const [fixedNote, setFixedNote] = useState<string | null>(null);
   // Optimistic "Stats" ticks: shown immediately, dropped once the saved data agrees.
   const [pendingInclude, setPendingInclude] = useState<Record<ID, boolean>>({});
   useEffect(() => {
@@ -82,6 +88,17 @@ export function RacesPage() {
     }
   };
   const isIncluded = (r: Race) => pendingInclude[r.id] ?? r.includeInStats;
+  const visible = filtered.slice(0, shown);
+  const tick = (i: number, shift: boolean) => {
+    const id = visible[i].id;
+    if (shift && anchor !== null) {
+      const range = visible.slice(Math.min(anchor, i), Math.max(anchor, i) + 1).map(r => r.id);
+      setPicked(prev => [...new Set([...prev, ...range])]);
+    } else setPicked(prev => (prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]));
+    setAnchor(i);
+    setFixedNote(null);
+  };
+  const pickedRaces = filtered.filter(r => picked.includes(r.id));
   const remove = (r: Race) => {
     if (window.confirm("Delete this race? This can't be undone.")) void act(() => deleteRace(r.id));
   };
@@ -91,7 +108,7 @@ export function RacesPage() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-3xl font-bold">{modeLabel(mode)} races</h1>
-          <p className="mt-1 text-night-300">{filtered.length} shown · {counted} counted in stats</p>
+          <p className="mt-1 text-night-300">{filtered.length} shown · {counted} counted in stats · tick races to fix several at once (Shift-click ticks a run)</p>
         </div>
         <Button variant="primary" onClick={() => navigate("log")}>Log a race</Button>
       </div>
@@ -115,6 +132,18 @@ export function RacesPage() {
       </Card>
 
       <SaveErrorNotice error={actionError} />
+      {fixedNote && <Notice tone="ok">{fixedNote}</Notice>}
+      {picked.length > 0 && !fixing && (
+        <div className="flex flex-wrap items-center gap-2 rounded-xl bg-air-500/10 px-4 py-3 text-sm">
+          <span className="font-semibold">{picked.length} race{picked.length === 1 ? "" : "s"} ticked</span>
+          <Button variant="primary" className="px-3 py-1" onClick={() => setFixing(true)}>Fix…</Button>
+          <Button variant="ghost" className="px-2 py-1" onClick={() => { setPicked([]); setAnchor(null); }}>Clear</Button>
+        </div>
+      )}
+      {fixing && pickedRaces.length > 0 && (
+        <RaceFixPanel races={pickedRaces} ref_={ref_} onCancel={() => setFixing(false)}
+          onDone={n => { setFixing(false); setPicked([]); setAnchor(null); setFixedNote(`Fixed ${n} race${n === 1 ? "" : "s"}.`); }} />
+      )}
 
       {filtered.length === 0 ? (
         <Notice title={(races.data ?? []).length ? "No races match these filters" : `No ${modeLabel(mode)} races yet`}>
@@ -123,8 +152,10 @@ export function RacesPage() {
       ) : (
         <Card className="p-0">
           <ul className="divide-y divide-night-800">
-            {filtered.slice(0, shown).map(r => (
-              <li key={r.id} className={cx("grid gap-3 px-5 py-4 sm:grid-cols-[9rem_minmax(0,1fr)_auto] sm:items-start", !isIncluded(r) && "bg-night-950/60")}>
+            {visible.map((r, i) => (
+              <li key={r.id} className={cx("grid gap-3 px-5 py-4 sm:grid-cols-[1.25rem_9rem_minmax(0,1fr)_auto] sm:items-start", !isIncluded(r) && "bg-night-950/60", picked.includes(r.id) && "bg-air-500/5")}>
+                <input type="checkbox" aria-label="Tick this race" checked={picked.includes(r.id)} onChange={() => undefined}
+                  onClick={ev => tick(i, ev.shiftKey)} className="mt-1 h-4 w-4 accent-air-500" />
                 <div className="text-sm">
                   <div className="font-semibold">{ref_.stageById.get(r.stageId)?.name ?? "?"}</div>
                   <div className="text-night-400">{new Date(r.racedAt).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</div>
