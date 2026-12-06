@@ -15,7 +15,7 @@ import type { StageOverview } from "../domain/rankDetails";
 import { groupRows, rankSummaries, stageMedians, summarize } from "../domain/insights";
 import type { ResultRow } from "../domain/insights";
 import { useLiveQuery } from "../hooks/useLiveQuery";
-import { useReference } from "../hooks/useReference";
+import { amiiboKey, amiiboKeyLabel, splitAmiiboKey, useReference } from "../hooks/useReference";
 import type { Reference } from "../hooks/useReference";
 import { modeLabel, useMode } from "../lib/mode";
 import { Link, useLocation } from "../lib/router";
@@ -231,8 +231,8 @@ export function StagePage() {
   const timed = rows.filter(r => r.entry.status === "finished" && r.entry.finishTimeMs !== null)
     .sort((a, b) => (a.entry.finishTimeMs as Millis) - (b.entry.finishTimeMs as Millis));
   const medians = stageMedians(rows);
-  const amiiboOf = (r: ResultRow) => (r.entry.racer.kind === "amiibo" ? r.entry.racer.profileId : "");
-  const nick = (id: string) => ref_.profileById.get(id)?.nickname ?? "?";
+  const amiiboOf = (r: ResultRow) => amiiboKey(ref_, r.entry);
+  const nick = (id: string) => amiiboKeyLabel(ref_, id);
 
   const table = (keyOf: (r: ResultRow) => string, label: (k: string) => { label: string; sub?: string }) =>
     rankSummaries([...groupRows(rows, keyOf)].map(([k, list]) => summarize(k, list, medians, () => format)))
@@ -246,7 +246,7 @@ export function StagePage() {
   });
   const combos = table(r => `${amiiboOf(r)}|${r.entry.machineId}`, k => {
     const [p, m] = k.split("|");
-    return { label: `${nick(p)} · ${ref_.machineById.get(m)?.name ?? "?"}`, sub: ref_.riderById.get(ref_.profileById.get(p)?.riderId ?? "")?.name };
+    return { label: `${nick(p)} · ${ref_.machineById.get(m)?.name ?? "?"}`, sub: ref_.riderById.get(splitAmiiboKey(ref_, p).riderId)?.name };
   });
   const triedRiders = new Set(rows.map(r => r.entry.riderId));
   const triedMachines = new Set(rows.map(r => r.entry.machineId));

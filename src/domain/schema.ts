@@ -199,6 +199,18 @@ export function sameFigure(a: Rider | undefined, b: Rider | undefined): boolean 
   return a.id === b.id || (!!a.amiiboFigure && a.amiiboFigure === b.amiiboFigure);
 }
 
+/**
+ * Did this result race as its amiibo's usual rider? A Kirby amiibo can
+ * race a few races in another color to try that special. Those races count
+ * for that color's rider (character stats, Rankings by character) but not
+ * for the amiibo's own stats, so an amiibo's numbers stay one setup.
+ */
+export function onUsualRider(entry: { racer: Racer; riderId: ID }, profileById: Map<ID, { riderId: ID }>): boolean {
+  if (entry.racer.kind !== "amiibo") return true;
+  const p = profileById.get(entry.racer.profileId);
+  return !p || p.riderId === entry.riderId;
+}
+
 export interface Machine extends BaseRecord {
   name: string;
   isLegendary: boolean;         // Dragoon, Hydra

@@ -3,8 +3,8 @@ import type { FormEvent, KeyboardEvent, Ref } from "react";
 import { getAll, getAllByIndex, getById } from "../db/database";
 import { saveRace } from "../db/repo";
 import type { RaceInput } from "../db/repo";
-import { allowsRetirement, formatGameTime, formatGap, cpuSetupText, maxRidersFor } from "../domain/schema";
-import type { FinishStatus, Format, ID, Millis, Placement, Race, RaceEntry, Session, Stage, TrackedMode } from "../domain/schema";
+import { allowsRetirement, formatGameTime, formatGap, cpuSetupText, kirbyColors, maxRidersFor, sameFigure } from "../domain/schema";
+import type { FinishStatus, Format, ID, Millis, Placement, Race, RaceEntry, Rider, Session, Stage, TrackedMode } from "../domain/schema";
 import { newId } from "../lib/ids";
 import { useLiveQuery } from "../hooks/useLiveQuery";
 import { racerLabel, snapshotLabel, useReference } from "../hooks/useReference";
@@ -146,6 +146,7 @@ function initialDraft(mode: TrackedMode, ref_: Reference, presetProfileId?: ID |
     if (s && active.has(s.profileId)) {
       seat.profileId = s.profileId;
       seat.snapshotId = latestSnapshotId(ref_, s.profileId);
+      if (s.riderId && raceRiderId(ref_, s.profileId, s.riderId) === s.riderId) seat.riderId = s.riderId;
     }
     if (s && ref_.machineById.has(s.machineId)) seat.machineId = s.machineId;
     seat.showLaps = s?.showLaps ?? false;
@@ -195,6 +196,24 @@ function draftFromRace(race: Race): RaceDraft {
 // One racer row
 // -------------------------------------------------------------
 
+/**
+ * The rider an amiibo raced as. A Kirby can race in another color (and so
+ * another special) for a race; anything else always races as itself.
+ */
+function raceRiderId(ref_: Reference, profileId: ID, chosen: ID): ID {
+  const usual = ref_.profileById.get(profileId)?.riderId ?? "";
+  return chosen && sameFigure(ref_.riderById.get(usual), ref_.riderById.get(chosen)) ? chosen : usual;
+}
+
+/** Other riders this amiibo's figure can race as (the Kirby colors), its own first. */
+function figureRiders(ref_: Reference, usual: Rider | undefined): Rider[] {
+  if (!usual || !kirbyColors(usual).length) return [];
+  const all = ref_.riders.filter(r => sameFigure(usual, r));
+  return all.length > 1 ? [usual, ...all.filter(r => r.id !== usual.id)] : [];
+}
+
+const specialOf = (r: Rider) => /\(([^)]+)\)/.exec(r.name)?.[1] ?? r.name;
+
 function SeatEditor({ seat, index, total, format, stage, ref_, onChange, timeRef, showPlacement, maxPlace }: {
   seat: SeatDraft; index: number; total: number; format: Format; stage: Stage | undefined; ref_: Reference;
   onChange: (s: SeatDraft) => void; timeRef?: Ref<HTMLInputElement>; showPlacement: boolean; maxPlace: number;
@@ -206,6 +225,8 @@ function SeatEditor({ seat, index, total, format, stage, ref_, onChange, timeRef
   const laps = Array.from({ length: lapCount }, (_, i) => seat.laps[i] ?? null);
   const lapSum = laps.every(l => l !== null) ? (laps as Millis[]).reduce((a, b) => a + b, 0) : null;
   const pid = `seat-${seat.key}`;
+  const colorOptions = figureRiders(ref_, ref_.riderById.get(profile?.riderId ?? ""));
+  const raced = raceRiderId(ref_, seat.profileId, seat.riderId);
 
   // Active amiibo grouped by rider; keep a retired one visible if it's already selected (editing).
   const groups = ref_.riders
@@ -239,6 +260,18 @@ function SeatEditor({ seat, index, total, format, stage, ref_, onChange, timeRef
             {ref_.machines.filter(m => !(format.noLegendaries && m.isLegendary) || m.id === seat.machineId).map(m => <option key={m.id} value={m.id}>{m.name}</option>)}
           </Select>
         </Field>
+        {colorOptions.length > 0 && profile && (
+          <Field label="Color this race" htmlFor={`${pid}-color`}
+            hint={raced !== profile.riderId ? `Counts for ${ref_.riderById.get(raced)?.name ?? "that Kirby"}, not ${profile.nickname}'s own stats` : "Change it to test another special"}>
+            <Select id={`${pid}-color`} value={raced} onChange={e => set("riderId", e.target.value === profile.riderId ? "" : e.target.value)}>
+              {colorOptions.map(r => (
+                <option key={r.id} value={r.id}>
+                  {(r.id === profile.riderId && profile.kirbyColor ? profile.kirbyColor : kirbyColors(r).join(" or "))} · {specialOf(r)}{r.id === profile.riderId ? " (usual)" : ""}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        )}
       </div>
 
       <div className="grid gap-4 sm:grid-cols-[minmax(0,14rem)_minmax(0,10rem)_1fr] sm:items-start">
@@ -446,7 +479,7 @@ function LogRaceForm({ mode, ref_, editRace, presetProfileId, presetSessionId }:
         return {
           id: s.entryId ?? newId(),
           racer: { kind: "amiibo", profileId: s.profileId, snapshotId: s.snapshotId },
-          riderId: profile?.riderId || "",   // an amiibo's color (and special) is fixed when it's added
+          riderId: raceRiderId(ref_, s.profileId, s.riderId) || profile?.riderId || "",
           machineId: s.machineId,
           placement: showPlacement && s.placement !== null ? s.placement : undefined,
           status: s.status,

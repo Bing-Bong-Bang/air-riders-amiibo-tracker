@@ -7,12 +7,12 @@ import type { ReactNode } from "react";
 import { getAll, getAllByIndex } from "../db/database";
 import { buildObservations, loadCoreRows, scopeFilter } from "../domain/coreData";
 import { compareWithBaseline } from "../domain/baseline";
-import { buildLeaderboard, cpuSetupText, formatGameTime, settingRows } from "../domain/schema";
+import { buildLeaderboard, cpuSetupText, formatGameTime, onUsualRider, settingRows } from "../domain/schema";
 import type { Format, ID, LeaderboardRow, Machine, Race, Rider, Session, Stage } from "../domain/schema";
 import { stageOverview, subjectDetails, typicalCourseMs } from "../domain/rankDetails";
 import type { ResultRow } from "../domain/insights";
 import { useLiveQuery } from "../hooks/useLiveQuery";
-import { useReference } from "../hooks/useReference";
+import { amiiboKey, amiiboKeyLabel, useReference } from "../hooks/useReference";
 import { modeLabel, useMode } from "../lib/mode";
 import { Link, navigate } from "../lib/router";
 import { Badge, Button, Card, Notice, Spinner, StarMark, cx } from "../components/ui";
@@ -266,8 +266,8 @@ export function OverviewPage() {
       const base = baselines.filter(x => x.riderId === p.riderId);
       if (!base.length) continue;
       const ids = new Set(base.map(x => x.id));
-      const mine = allRows.filter(r => r.entry.racer.kind === "amiibo" && r.entry.racer.profileId === p.id);
-      const theirs = allRows.filter(r => r.entry.racer.kind === "amiibo" && ids.has(r.entry.racer.profileId));
+      const mine = allRows.filter(r => r.entry.racer.kind === "amiibo" && r.entry.racer.profileId === p.id && onUsualRider(r.entry, ref_.profileById));
+      const theirs = allRows.filter(r => r.entry.racer.kind === "amiibo" && ids.has(r.entry.racer.profileId) && onUsualRider(r.entry, ref_.profileById));
       const c = compareWithBaseline(mine, theirs);
       if (c.deltaMs === null || c.confidence === "none") continue;
       if (!bestGain || Math.abs(c.deltaMs) > bestGain.size) {
@@ -300,12 +300,12 @@ export function OverviewPage() {
         const groups = new Map<string, number[]>();
         for (const r of list) for (const e of r.entries) {
           if (e.finishTimeMs === null || e.racer.kind !== "amiibo") continue;
-          const k = `${r.stageId}|${e.racer.profileId}|${e.machineId}`;
+          const k = `${r.stageId}|${amiiboKey(ref_, e)}|${e.machineId}`;
           groups.set(k, [...(groups.get(k) ?? []), e.finishTimeMs]);
         }
         const top = [...groups].map(([k, t]) => ({ k, med: median(t), n: t.length })).sort((a, b2) => b2.n - a.n || a.med - b2.med)[0];
         const [st, pid, mid] = top ? top.k.split("|") : [];
-        return { s, count: list.length, last, line: top ? `${name(pid, "profile")} · ${name(mid, "machine")} on ${ref_.stageById.get(st)?.name}: median ${formatGameTime(top.med)} over ${top.n}` : null };
+        return { s, count: list.length, last, line: top ? `${amiiboKeyLabel(ref_, pid)} · ${name(mid, "machine")} on ${ref_.stageById.get(st)?.name}: median ${formatGameTime(top.med)} over ${top.n}` : null };
       })
       .sort((a, b2) => b2.last.localeCompare(a.last)).slice(0, 3);
 

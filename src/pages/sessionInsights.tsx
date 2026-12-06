@@ -13,6 +13,7 @@ import type { ID, Millis, Race, Session } from "../domain/schema";
 import { rowsOf } from "../domain/insights";
 import type { ResultRow } from "../domain/insights";
 import { useLiveQuery } from "../hooks/useLiveQuery";
+import { racerLabel } from "../hooks/useReference";
 import type { Reference } from "../hooks/useReference";
 import { Select } from "../components/form";
 import { Card, CardHeader, cx } from "../components/ui";
@@ -21,7 +22,8 @@ import { Card, CardHeader, cx } from "../components/ui";
 // Groups
 // -------------------------------------------------------------
 
-export interface Group { id: string; profileId: ID; machineId: ID }
+/** An amiibo + machine, and the rider it raced as (a Kirby can race in another color). */
+export interface Group { id: string; profileId: ID; machineId: ID; riderId: ID }
 
 /**
  * A session's rows: every race in it, counted in records or not (that box
@@ -30,25 +32,28 @@ export interface Group { id: string; profileId: ID; machineId: ID }
  */
 export const sessionRows = (races: Race[]): ResultRow[] => rowsOf(races, (_r, e) => e.includeInStats);
 
-export const groupKey = (r: ResultRow) => `${r.entry.racer.kind === "amiibo" ? r.entry.racer.profileId : "?"}|${r.entry.machineId}`;
+export const groupKey = (r: ResultRow) => `${r.entry.racer.kind === "amiibo" ? r.entry.racer.profileId : "?"}|${r.entry.machineId}|${r.entry.riderId}`;
 
 export function groupsOf(rows: ResultRow[]): Group[] {
   const seen = new Map<string, Group>();
   for (const r of rows) {
     const id = groupKey(r);
     if (!seen.has(id)) {
-      const [profileId, machineId] = id.split("|");
-      seen.set(id, { id, profileId, machineId });
+      const [profileId, machineId, riderId] = id.split("|");
+      seen.set(id, { id, profileId, machineId, riderId });
     }
   }
   return [...seen.values()];
 }
 
-export const groupName = (g: Group, ref_: Reference) => ref_.profileById.get(g.profileId)?.nickname ?? "?";
-export const groupSub = (g: Group, ref_: Reference) => {
+/** "Tomata", or "Tomata (Ultra Sword)" when a Kirby raced in another color. */
+export const groupName = (g: Group, ref_: Reference) => {
   const p = ref_.profileById.get(g.profileId);
-  return `${ref_.riderById.get(p?.riderId ?? "")?.name ?? "?"} · ${ref_.machineById.get(g.machineId)?.name ?? "?"}`;
+  if (!p) return "?";
+  return p.riderId === g.riderId ? p.nickname : racerLabel(ref_, g.profileId, g.riderId);
 };
+export const groupSub = (g: Group, ref_: Reference) =>
+  `${ref_.riderById.get(g.riderId)?.name ?? "?"} · ${ref_.machineById.get(g.machineId)?.name ?? "?"}`;
 /** "Squeakers · Hop Star": unique within a session even when an amiibo used two machines. */
 export const groupLabel = (g: Group, ref_: Reference) => `${groupName(g, ref_)} · ${ref_.machineById.get(g.machineId)?.name ?? "?"}`;
 
@@ -200,7 +205,7 @@ export function StageInsights({ sessionId, stageId, rows, coreRows, ref_ }: {
 // Compare: two or more entries, each an amiibo + machine from a session
 // -------------------------------------------------------------
 
-/** An entry is "sessionId|profileId|machineId". */
+/** An entry is "sessionId|profileId|machineId|riderId" (older links leave out the rider: the usual one). */
 type EntryKey = string;
 
 interface Entry { key: EntryKey; session: Session; group: Group; rows: ResultRow[] }
@@ -235,9 +240,10 @@ export function MultiCompare({ formatId, ref_, initial, onChange, title = "Compa
   const lbl = (g: Group) => groupLabel(g, ref_);
 
   const entries: Entry[] = keys.map(k => {
-    const [sid, pid, mid] = k.split("|");
+    const [sid, pid, mid, rid] = k.split("|");
     const opt = options.find(o => o.s.id === sid);
-    const group = opt?.groups.find(g => g.profileId === pid && g.machineId === mid);
+    const rider = rid ?? ref_.profileById.get(pid)?.riderId;
+    const group = opt?.groups.find(g => g.profileId === pid && g.machineId === mid && g.riderId === rider);
     return opt && group ? { key: k, session: opt.s, group, rows: opt.rows.filter(r => groupKey(r) === group.id) } : null;
   }).filter((e): e is Entry => e !== null);
   // Name each entry; add the session when two entries share an amiibo + machine.
@@ -255,7 +261,7 @@ export function MultiCompare({ formatId, ref_, initial, onChange, title = "Compa
       {options.map(({ s, groups }) => (
         <optgroup key={s.id} label={s.id === ALL_RACES_ID ? "All races (counted in records)" : `Session: ${s.name}`}>
           {groups.map(g => {
-            const k = `${s.id}|${g.profileId}|${g.machineId}`;
+            const k = `${s.id}|${g.profileId}|${g.machineId}|${g.riderId}`;
             return <option key={k} value={k} disabled={k !== value && keys.includes(k)}>{s.id === ALL_RACES_ID ? lbl(g) : `${s.name} — ${lbl(g)}`}</option>;
           })}
         </optgroup>
@@ -314,7 +320,7 @@ export function MultiCompare({ formatId, ref_, initial, onChange, title = "Compa
 export function SessionCompare({ session, races, ref_ }: { session: Session; races: Race[]; ref_: Reference }) {
   const first = groupsOf(sessionRows(races))[0];
   if (!first) return null;
-  return <MultiCompare formatId={session.formatId} ref_={ref_} initial={[`${session.id}|${first.profileId}|${first.machineId}`]} />;
+  return <MultiCompare formatId={session.formatId} ref_={ref_} initial={[`${session.id}|${first.profileId}|${first.machineId}|${first.riderId}`]} />;
 }
 
 // -------------------------------------------------------------

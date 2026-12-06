@@ -3,7 +3,7 @@
 
 import { useState } from "react";
 import { loadCoreRows } from "../domain/coreData";
-import { allowsRetirement, formatGameTime, formatGap } from "../domain/schema";
+import { allowsRetirement, formatGameTime, formatGap, onUsualRider } from "../domain/schema";
 import type { FigurePlayerProfile, Format, ID } from "../domain/schema";
 import { compareWithBaseline } from "../domain/baseline";
 import { AmiiboBreakdown } from "./AmiiboBreakdown";
@@ -112,9 +112,9 @@ function BaselineCard({ profile, allRows, ref_ }: { profile: FigurePlayerProfile
   const versions = ref_.snapshotsByProfile.get(profile.id) ?? [];
   const latest = versions[0];
   const baseIds = new Set(baselines.map(p => p.id));
-  const mine = allRows.filter(r => r.entry.racer.kind === "amiibo" && r.entry.racer.profileId === profile.id
+  const mine = allRows.filter(r => r.entry.racer.kind === "amiibo" && r.entry.racer.profileId === profile.id && onUsualRider(r.entry, ref_.profileById)
     && (versions.length < 2 || r.entry.racer.snapshotId === latest?.id));
-  const base = allRows.filter(r => r.entry.racer.kind === "amiibo" && baseIds.has(r.entry.racer.profileId));
+  const base = allRows.filter(r => r.entry.racer.kind === "amiibo" && baseIds.has(r.entry.racer.profileId) && onUsualRider(r.entry, ref_.profileById));
   const c = compareWithBaseline(mine, base);
   const pairs = [...c.pairs].sort((a, b) =>
     (ref_.stageById.get(a.stageId)?.sortOrder ?? 0) - (ref_.stageById.get(b.stageId)?.sortOrder ?? 0)
@@ -195,7 +195,7 @@ export function StatsPage() {
   // A character page leaves out baseline amiibo, as Rankings do; each has its own page.
   const baselineIds = new Set(ref_.profiles.filter(p => p.isBaseline).map(p => p.id));
   const matches = (r: ResultRow) => (profile
-    ? r.entry.racer.kind === "amiibo" && r.entry.racer.profileId === profile.id
+    ? r.entry.racer.kind === "amiibo" && r.entry.racer.profileId === profile.id && onUsualRider(r.entry, ref_.profileById)
     : r.entry.riderId === rider.id && !(r.entry.racer.kind === "amiibo" && baselineIds.has(r.entry.racer.profileId)));
   const formats = ref_.formats.filter(f => !f.isArchived || (core.data!.get(f.id) ?? []).some(matches));
   const countFor = (f: Format) => (core.data!.get(f.id) ?? []).filter(matches).length;

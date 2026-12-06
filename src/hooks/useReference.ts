@@ -1,6 +1,6 @@
 import { getAll, getById } from "../db/database";
 import type {
-  AppSettings, FigurePlayerProfile, FigurePlayerSnapshot, Format, ID, IncidentTag, Machine, Rider,
+  AppSettings, FigurePlayerProfile, FigurePlayerSnapshot, Format, ID, IncidentTag, Machine, Racer, Rider,
   Stage, TrackedMode,
 } from "../domain/schema";
 import { useLiveQuery } from "./useLiveQuery";
@@ -75,6 +75,30 @@ export function snapshotLabel(s: FigurePlayerSnapshot): string {
  * Amiibo name, plus the special when it raced as a Kirby color:
  * "Squeakers (Crash)". Other riders just give the name.
  */
+/**
+ * Key for an amiibo's results in tables: its id, or "id@rider" when a Kirby
+ * raced in another color, so its usual setup and the other special never mix.
+ */
+export function amiiboKey(ref_: Reference, entry: { racer: Racer; riderId: ID }): string {
+  if (entry.racer.kind !== "amiibo") return "";
+  const p = ref_.profileById.get(entry.racer.profileId);
+  return !p || p.riderId === entry.riderId ? entry.racer.profileId : `${entry.racer.profileId}@${entry.riderId}`;
+}
+
+/** The amiibo and the rider it raced as, from an `amiiboKey`. */
+export function splitAmiiboKey(ref_: Reference, key: string): { profileId: ID; riderId: ID } {
+  const [profileId, rider] = key.split("@");
+  return { profileId, riderId: rider ?? ref_.profileById.get(profileId)?.riderId ?? "" };
+}
+
+/** "Tomata", or "Tomata (Ultra Sword)" for its races in another color. */
+export function amiiboKeyLabel(ref_: Reference, key: string): string {
+  const { profileId, riderId } = splitAmiiboKey(ref_, key);
+  const p = ref_.profileById.get(profileId);
+  if (!p) return "?";
+  return key.includes("@") ? racerLabel(ref_, profileId, riderId) : p.nickname;
+}
+
 export function racerLabel(ref_: Reference, profileId: ID, riderId: ID): string {
   const name = ref_.profileById.get(profileId)?.nickname ?? "?";
   const rider = ref_.riderById.get(riderId);

@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { getAll, getAllByIndex, getById } from "../db/database";
 import { createRun, deleteRun, saveRace, updateRun } from "../db/repo";
-import { formatGameTime, formatGap, cpuSetupText } from "../domain/schema";
+import { formatGameTime, formatGap, cpuSetupText, onUsualRider } from "../domain/schema";
 import type { Format, ID, Millis, Race, Run } from "../domain/schema";
 import { useLiveQuery } from "../hooks/useLiveQuery";
 import { loadCoreRows } from "../domain/coreData";
@@ -149,6 +149,7 @@ function SumOfBestCard({ format, rows, ref_, pbMs }: { format: Format; rows: Res
     if (!stageIds.includes(race.stageId)) continue;
     const b: Best = { ms: entry.finishTimeMs, profileId: entry.racer.profileId, machineId: entry.machineId, racedAt: race.racedAt };
     if (!overall.has(race.stageId) || b.ms < overall.get(race.stageId)!.ms) overall.set(race.stageId, b);
+    if (!onUsualRider(entry, ref_.profileById)) continue;   // an amiibo's own best is its usual color
     const mine = perAmiibo.get(b.profileId) ?? new Map<ID, Best>();
     if (!mine.has(race.stageId) || b.ms < mine.get(race.stageId)!.ms) mine.set(race.stageId, b);
     perAmiibo.set(b.profileId, mine);

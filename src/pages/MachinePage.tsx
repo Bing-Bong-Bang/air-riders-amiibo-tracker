@@ -11,7 +11,7 @@ import type { ResultRow } from "../domain/insights";
 import { stageOverview } from "../domain/rankDetails";
 import { buildSummary } from "../domain/summaries";
 import { useLiveQuery } from "../hooks/useLiveQuery";
-import { useReference } from "../hooks/useReference";
+import { amiiboKey, amiiboKeyLabel, splitAmiiboKey, useReference } from "../hooks/useReference";
 import { modeLabel, useMode } from "../lib/mode";
 import { Link, useLocation } from "../lib/router";
 import { Select } from "../components/form";
@@ -61,8 +61,8 @@ export function MachinePage() {
   const timed = rows.filter(r => r.entry.status === "finished" && r.entry.finishTimeMs !== null);
   const medians = stageMedians(allRows);
   const overall = summarize("all", rows, medians, () => format);
-  const nick = (id: string) => ref_.profileById.get(id)?.nickname ?? "?";
-  const amiiboOf = (r: ResultRow) => (r.entry.racer.kind === "amiibo" ? r.entry.racer.profileId : "");
+  const nick = (id: string) => amiiboKeyLabel(ref_, id);
+  const amiiboOf = (r: ResultRow) => amiiboKey(ref_, r.entry);
 
   // Per course: this machine's best and median, and where it places among machines (by each machine's fastest combo median, 2+ races).
   const courses = format ? stagesFor(format, ref_).map(stage => {
@@ -90,7 +90,7 @@ export function MachinePage() {
   const riderTable = rankSummaries([...groupRows(rows, r => r.entry.riderId)].map(([k, list]) => summarize(k, list, medians, () => format)))
     .map(s => ({ id: s.key, label: ref_.riderById.get(s.key)?.name ?? "?", summary: s }));
   const amiiboTable = rankSummaries([...groupRows(rows, amiiboOf)].map(([k, list]) => summarize(k, list, medians, () => format)))
-    .map(s => ({ id: s.key, label: nick(s.key), sub: ref_.riderById.get(ref_.profileById.get(s.key)?.riderId ?? "")?.name, summary: s }));
+    .map(s => ({ id: s.key, label: nick(s.key), sub: ref_.riderById.get(splitAmiiboKey(ref_, s.key).riderId)?.name, summary: s }));
 
   const summaryText = () => format ? buildSummary({
     kind: "machine", title: machine.name, format, rows, allRows, notes: machine.notes,

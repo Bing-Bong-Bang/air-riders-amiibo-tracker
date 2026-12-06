@@ -4,6 +4,7 @@
 //   - HeadToHead: when two racers were in the same race, who finished ahead.
 
 import { useState } from "react";
+import { onUsualRider } from "../domain/schema";
 import type { Format, ID, PaceObservation } from "../domain/schema";
 import type { ResultRow } from "../domain/insights";
 import type { Reference } from "../hooks/useReference";
@@ -100,7 +101,8 @@ function ahead(a: ResultRow["entry"], b: ResultRow["entry"]): boolean | null {
 
 export function HeadToHead({ format, ref_, rows }: { format: Format; ref_: Reference; rows: ResultRow[] }) {
   const [by, setBy] = useState<"rider" | "profile">("rider");
-  const keyOf = (r: ResultRow) => (by === "rider" ? r.entry.riderId : r.entry.racer.kind === "amiibo" ? r.entry.racer.profileId : "");
+  const keyOf = (r: ResultRow) => (by === "rider" ? r.entry.riderId
+    : r.entry.racer.kind === "amiibo" && onUsualRider(r.entry, ref_.profileById) ? r.entry.racer.profileId : "");
   const nameOf = (k: string) => (by === "rider" ? ref_.riderById.get(k)?.name : ref_.profileById.get(k)?.nickname) ?? "?";
 
   const byRace = new Map<ID, ResultRow[]>();

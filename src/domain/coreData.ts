@@ -7,7 +7,7 @@
 // =============================================================
 
 import { getAll, getAllByIndex } from "../db/database";
-import { countsForStats } from "./schema";
+import { countsForStats, onUsualRider } from "./schema";
 import type {
   FigurePlayerSnapshot, ID, Machine, PaceObservation, Race, Rider, TrackedMode,
 } from "./schema";
@@ -56,6 +56,8 @@ export function buildObservations(
     riderById: Map<ID, Rider>;
     machineById: Map<ID, Machine>;
     snapshotsByProfile: Map<ID, FigurePlayerSnapshot[]>;
+    /** Lets amiibo-keyed results leave out a Kirby's races in another color. */
+    profileById?: Map<ID, { riderId: ID }>;
   },
 ): { obs: PaceObservation[]; skippedUntimed: number } {
   const latest = new Set([...ref.snapshotsByProfile.values()].map(list => list[0]?.id).filter(Boolean));
@@ -70,6 +72,8 @@ export function buildObservations(
     if (filter.latestVersionOnly && entry.racer.kind === "amiibo" && !latest.has(entry.racer.snapshotId)) continue;
     if (entry.status !== "finished") continue;
     if (entry.finishTimeMs === null) { skippedUntimed++; continue; }
+    // An amiibo's own numbers are its usual setup; other-color races count for that color's rider.
+    if (filter.riderKey === "profile" && ref.profileById && !onUsualRider(entry, ref.profileById)) continue;
     const rider =
       filter.riderKey === "profile" ? (entry.racer.kind === "amiibo" ? entry.racer.profileId : entry.racer.playerId)
       : filter.riderKey === "characterGroup" ? (ref.riderById.get(entry.riderId)?.characterGroup ?? entry.riderId)

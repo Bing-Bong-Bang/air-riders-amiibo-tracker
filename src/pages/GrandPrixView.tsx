@@ -4,6 +4,7 @@
 
 import { FINAL_MIN_RACES, grandPrixTable } from "../domain/grandPrix";
 import type { GpRow } from "../domain/grandPrix";
+import { onUsualRider } from "../domain/schema";
 import type { Format } from "../domain/schema";
 import type { ResultRow } from "../domain/insights";
 import type { Reference } from "../hooks/useReference";
@@ -101,8 +102,10 @@ export function GrandPrixView({ format, ref_, rows, minSample }: { format: Forma
   }
   const gp = format.grandPrix;
   const legendary = (r: ResultRow) => !!ref_.machineById.get(r.entry.machineId)?.isLegendary;
-  const legRows = grandPrixTable(rows.filter(legendary), format, minSample);
-  const regRows = grandPrixTable(rows.filter(r => !legendary(r)), format, minSample);
+  // Each amiibo's usual setup only: a Kirby's races in another color don't count for that amiibo.
+  const usual = rows.filter(r => onUsualRider(r.entry, ref_.profileById));
+  const legRows = grandPrixTable(usual.filter(legendary), format, minSample);
+  const regRows = grandPrixTable(usual.filter(r => !legendary(r)), format, minSample);
   const finals = (gp?.finalStageIds ?? []).map(id => ref_.stageById.get(id)?.name).filter(Boolean);
   const pointsText = table.map((p, i) => `${ordinal(i + 1)} ${p}`).join(" · ");
   const best = gp ? (gp.races - 1 + gp.finalMultiplier) * table[0] : table[0];
