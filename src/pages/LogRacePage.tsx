@@ -584,7 +584,7 @@ function LogRaceForm({ mode, ref_, editRace, presetProfileId, presetSessionId, b
 
       <aside className="lg:sticky lg:top-20 lg:self-start">
         <LogSidebar formatId={d.formatId} stageId={d.stageId} ref_={ref_} highlightId={saved?.id ?? null} session={session}
-          setup={{ profileId: d.seats[0]?.profileId ?? "", riderId: d.seats[0]?.riderId ?? "", machineId: d.seats[0]?.machineId ?? "" }} />
+          setups={d.seats.map(s => ({ profileId: s.profileId, riderId: s.riderId, machineId: s.machineId }))} />
       </aside>
     </div>
   );
