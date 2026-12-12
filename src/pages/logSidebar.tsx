@@ -1,6 +1,8 @@
 // =============================================================
 // Log race page, side panel:
-//   - "This setup": how the exact setup being logged is doing
+//   - "This setup": how the exact setup being logged is doing (solo races)
+//   - "This lineup": wins, places and times for a race with several of
+//     your amiibo, counted only within this format and course
 //   - the recent race list: click a race to fix it, tick several to fix
 //     them together, and races whose time doesn't fit are flagged
 // =============================================================
@@ -161,13 +163,119 @@ function SetupCard({ setup, stageId, times, session, ref_ }: {
 }
 
 // -------------------------------------------------------------
+// This lineup (two or more of your amiibo in the race)
+// -------------------------------------------------------------
+
+/** One setup's key without the course: amiibo + rider + machine. */
+const seatKey = (profileId: ID, riderId: ID, machineId: ID) => `${profileId}|${riderId}|${machineId}`;
+const entryKey = (e: RaceEntry) => (e.racer.kind === "amiibo" ? seatKey(e.racer.profileId, e.riderId, e.machineId) : "");
+
+interface SeatLine { key: string; label: string; races: number; wins: number; places: number[]; retired: number; times: Millis[] }
+
+function LineupCard({ setups, stageId, races, session, ref_ }: {
+  setups: Setup[]; stageId: ID; races: Race[]; session: Session | null; ref_: Reference;
+}) {
+  const seats = setups.flatMap(s => {
+    const profile = ref_.profileById.get(s.profileId);
+    if (!profile || !s.machineId) return [];
+    const riderId = s.riderId || profile.riderId;
+    return [{ key: seatKey(profile.id, riderId, s.machineId), label: `${racerLabel(ref_, profile.id, riderId)} · ${ref_.machineById.get(s.machineId)?.name ?? "?"}` }];
+  });
+  const where = ref_.stageById.get(stageId)?.name ?? "";
+  if (seats.length < 2 || !stageId) return null;
+
+  const wanted = new Set(seats.map(s => s.key));
+  const here = races.filter(r => r.stageId === stageId && r.includeInStats)
+    .sort((a, b) => a.racedAt.localeCompare(b.racedAt));
+  // Races with exactly these amiibo setups (CPUs and players don't matter).
+  const together = here.filter(r => {
+    const keys = r.entries.map(entryKey).filter(Boolean);
+    return keys.length === wanted.size && keys.every(k => wanted.has(k));
+  });
+  const exact = together.length > 0;
+  const pool = exact ? together : here;
+  const inSession = session ? together.filter(r => r.sessionId === session.id).length : 0;
+
+  const lines: SeatLine[] = seats.map(s => ({ ...s, races: 0, wins: 0, places: [], retired: 0, times: [] }));
+  const byKey = new Map(lines.map(l => [l.key, l]));
+  for (const r of pool) {
+    for (const e of r.entries) {
+      const line = byKey.get(entryKey(e));
+      if (!line || !e.includeInStats) continue;
+      line.races++;
+      if (e.placement) { line.places.push(e.placement); if (e.placement === 1) line.wins++; }
+      if (e.status !== "finished") line.retired++;
+      if (countsIn(r, e)) line.times.push(e.finishTimeMs as Millis);
+    }
+  }
+  const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
+  lines.sort((a, b) => (avg(a.places) ?? 99) - (avg(b.places) ?? 99));
+  const last = pool.length ? pool[pool.length - 1] : null;
+  const lastWinner = last?.entries.find(e => e.placement === 1);
+
+  return (
+    <Card>
+      <CardHeader title="This lineup" subtitle={`${seats.length} of your amiibo on ${where}`} />
+      {exact ? (
+        <p className="mb-3 text-sm text-night-300">
+          <span className="font-semibold">{together.length}</span> race{together.length === 1 ? "" : "s"} with exactly these {seats.length} here{session ? ` (${inSession} this session)` : ""}.
+        </p>
+      ) : (
+        <p className="mb-3 text-sm text-night-400">
+          {here.length ? "No races with exactly these amiibo here yet. Showing each one's races on this course in this format." : "No counted races on this course in this format yet."}
+        </p>
+      )}
+      {pool.length > 0 && (
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="text-left text-xs text-night-400">
+              <th className="pb-1 font-normal">Amiibo</th>
+              <th className="whitespace-nowrap pb-1 pl-3 text-right font-normal" title="1st places">Wins</th>
+              <th className="whitespace-nowrap pb-1 pl-3 text-right font-normal" title="Average finishing place">Avg</th>
+              <th className="whitespace-nowrap pb-1 pl-3 text-right font-normal" title="Usual (median) finish time">Usual</th>
+            </tr>
+          </thead>
+          <tbody>
+            {lines.map(l => {
+              const a = avg(l.places);
+              return (
+                <tr key={l.key} className="border-t border-night-700 align-top">
+                  <td className="py-1.5 pr-2">
+                    <div className="truncate text-night-100">{l.label}</div>
+                    <div className="text-[11px] text-night-400">
+                      {l.races} race{l.races === 1 ? "" : "s"}{l.retired ? ` · ${l.retired} retired` : ""}
+                      {l.places.length > 1 && <> · last: <span className="font-mono">{l.places.slice(-8).join(" ")}</span></>}
+                    </div>
+                  </td>
+                  <td className="whitespace-nowrap py-1.5 pl-3 text-right font-mono tabular">{l.wins}</td>
+                  <td className="whitespace-nowrap py-1.5 pl-3 text-right font-mono tabular">{a === null ? "–" : a.toFixed(1)}</td>
+                  <td className="whitespace-nowrap py-1.5 pl-3 text-right font-mono tabular">{l.times.length ? formatGameTime(median(l.times)) : "–"}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      )}
+      {last && (
+        <p className="mt-2 text-sm text-night-300">
+          Last race: {lastWinner && lastWinner.racer.kind === "amiibo" ? <><span className="font-semibold">{racerLabel(ref_, lastWinner.racer.profileId, lastWinner.riderId)}</span> won.</> : "no amiibo winner logged."}
+        </p>
+      )}
+      {exact && together.length < 10 && (
+        <p className="mt-1 text-xs text-night-400">Places swing a lot race to race. Read this as a trend once there are 10 or more races together.</p>
+      )}
+    </Card>
+  );
+}
+
+// -------------------------------------------------------------
 // Race list
 // -------------------------------------------------------------
 
 const PAGE = 15;
 
-export function LogSidebar({ formatId, stageId, setup, ref_, highlightId, session }: {
-  formatId: ID; stageId: ID; setup: Setup; ref_: Reference; highlightId: ID | null; session: Session | null;
+export function LogSidebar({ formatId, stageId, setups, ref_, highlightId, session }: {
+  formatId: ID; stageId: ID; setups: Setup[]; ref_: Reference; highlightId: ID | null; session: Session | null;
 }) {
   const { data } = useLiveQuery(async () => (formatId ? getAllByIndex("races", "formatId", formatId) : []), [formatId], ["races"]);
   const [open, setOpen] = useState<ID | null>(null);
@@ -202,7 +310,9 @@ export function LogSidebar({ formatId, stageId, setup, ref_, highlightId, sessio
 
   return (
     <div className="space-y-4">
-      <SetupCard setup={setup} stageId={stageId} times={times} session={session} ref_={ref_} />
+      {setups.filter(x => x.profileId).length > 1
+        ? <LineupCard setups={setups} stageId={stageId} races={all} session={session} ref_={ref_} />
+        : setups[0] && <SetupCard setup={setups[0]} stageId={stageId} times={times} session={session} ref_={ref_} />}
       <Card>
         <CardHeader
           title={session ? session.name : ref_.stageById.get(stageId)?.name ?? "Recent races"}
