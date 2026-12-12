@@ -230,9 +230,9 @@ function LineupCard({ setups, stageId, races, session, ref_ }: {
           <thead>
             <tr className="text-left text-xs text-night-400">
               <th className="pb-1 font-normal">Amiibo</th>
-              <th className="pb-1 text-right font-normal" title="1st places">Wins</th>
-              <th className="pb-1 text-right font-normal" title="Average finishing place">Avg place</th>
-              <th className="pb-1 text-right font-normal" title="Usual (median) finish time">Usual</th>
+              <th className="whitespace-nowrap pb-1 pl-3 text-right font-normal" title="1st places">Wins</th>
+              <th className="whitespace-nowrap pb-1 pl-3 text-right font-normal" title="Average finishing place">Avg</th>
+              <th className="whitespace-nowrap pb-1 pl-3 text-right font-normal" title="Usual (median) finish time">Usual</th>
             </tr>
           </thead>
           <tbody>
@@ -247,9 +247,9 @@ function LineupCard({ setups, stageId, races, session, ref_ }: {
                       {l.places.length > 1 && <> · last: <span className="font-mono">{l.places.slice(-8).join(" ")}</span></>}
                     </div>
                   </td>
-                  <td className="py-1.5 text-right font-mono tabular">{l.wins}</td>
-                  <td className="py-1.5 text-right font-mono tabular">{a === null ? "–" : a.toFixed(1)}</td>
-                  <td className="py-1.5 text-right font-mono tabular">{l.times.length ? formatGameTime(median(l.times)) : "–"}</td>
+                  <td className="whitespace-nowrap py-1.5 pl-3 text-right font-mono tabular">{l.wins}</td>
+                  <td className="whitespace-nowrap py-1.5 pl-3 text-right font-mono tabular">{a === null ? "–" : a.toFixed(1)}</td>
+                  <td className="whitespace-nowrap py-1.5 pl-3 text-right font-mono tabular">{l.times.length ? formatGameTime(median(l.times)) : "–"}</td>
                 </tr>
               );
             })}
