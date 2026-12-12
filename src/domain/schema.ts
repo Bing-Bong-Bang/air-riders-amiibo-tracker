@@ -70,8 +70,14 @@ export interface InGameSettings {
   /** Stage hazards. */
   features?: "all" | "limited" | null;
   antiReverse?: boolean | null;
-  /** Top Ride's boost assist has three levels (Air Ride's is on/off). */
+  /**
+   * Boost assist level (Off / Weak / Strong). Top Ride always uses this.
+   * Air Ride formats use it too since 0.4.1; older ones only have the
+   * on/off `boostAssist` above, which stays in step with it.
+   */
   boostAssistLevel?: "off" | "weak" | "strong" | null;
+  /** Air Ride special assist level; `specialAssist` stays in step with it. */
+  specialAssistLevel?: "off" | "weak" | "strong" | null;
   /** Any setting not modelled above, keyed by its in-game label. */
   other?: Record<string, string | number | boolean>;
 }
@@ -1851,6 +1857,8 @@ export function settingRows(format: Pick<Format, "mode" | "settings">): [string,
   const any = (v: unknown) => v === null || v === undefined;
   const onOff = (v: boolean | null | undefined) => (any(v) ? "Any" : v ? "On" : "Off");
   const word = (v: string | null | undefined) => (any(v) ? "Any" : (v as string)[0].toUpperCase() + (v as string).slice(1));
+  // Air Ride assists: the level when it was recorded, else the old on/off.
+  const assistWord = (level: string | null | undefined, on: boolean | null) => (level ? word(level) : on ? "On (level not recorded)" : onOff(on));
   const common: [string, string][] = [
     ["Game tempo", any(s.gameTempo) ? "Any" : s.gameTempo === "normal" ? "Normal" : "Slow"],
     ["No. of riders", s.numberOfRiders === null ? "Any" : String(s.numberOfRiders)],
@@ -1870,8 +1878,8 @@ export function settingRows(format: Pick<Format, "mode" | "settings">): [string,
     ...common,
     ["Rules", s.ruleType === null ? "Any" : s.ruleType === "laps" ? "Laps" : "Time"],
     laps,
-    ["Boost assist", onOff(s.boostAssist)],
-    ["Special assist", onOff(s.specialAssist)],
+    ["Boost assist", assistWord(s.boostAssistLevel, s.boostAssist)],
+    ["Special assist", assistWord(s.specialAssistLevel, s.specialAssist)],
     ["Enemies", onOff(s.enemies)],
     ["Retirement", onOff(s.retirement)],
   ];

@@ -24,6 +24,7 @@ function blankFormat(mode: TrackedMode): FormatDraft {
     } : {
       gameTempo: "normal", numberOfRiders: 4, ruleType: "laps", laps: "default",
       boostAssist: false, specialAssist: false, enemies: true, retirement: null,
+      boostAssistLevel: "off", specialAssistLevel: "off",
     },
     trackedSeats: 4,
     allowedRacerKinds: ["amiibo"],
@@ -65,6 +66,24 @@ function ChoiceSelect<T extends string>({ id, value, onChange, options }: { id: 
   );
 }
 
+type AssistLevel = "off" | "weak" | "strong";
+/**
+ * Air Ride assist: Off / Weak / Strong / Any. Formats from before 0.4.1
+ * only stored on/off; one that was "On" shows that until a level is picked.
+ */
+function AssistSelect({ id, level, on, onChange }: { id: string; level: AssistLevel | null | undefined; on: boolean | null; onChange: (v: AssistLevel | null) => void }) {
+  const value = level ?? (on === false ? "off" : on === true ? "on" : "any");
+  return (
+    <Select id={id} value={value} onChange={e => { const v = e.target.value; if (v !== "on") onChange(v === "any" ? null : (v as AssistLevel)); }}>
+      <option value="off">Off</option>
+      <option value="weak">Weak</option>
+      <option value="strong">Strong</option>
+      {value === "on" && <option value="on">On (level not recorded)</option>}
+      <option value="any">Any (not enforced)</option>
+    </Select>
+  );
+}
+
 function summary(f: Format): string[] {
   const s = f.settings;
   const parts: string[] = [];
@@ -74,7 +93,11 @@ function summary(f: Format): string[] {
   if (f.mode === "top_ride") {
     if (s.items) parts.push(`items ${s.items}`);
     if (s.features) parts.push(`features ${s.features}`);
-  } else if (s.retirement !== null) parts.push(`retirement ${s.retirement ? "on" : "off"}`);
+  } else {
+    if (s.retirement !== null) parts.push(`retirement ${s.retirement ? "on" : "off"}`);
+    if (s.boostAssistLevel && s.boostAssistLevel !== "off") parts.push(`boost assist ${s.boostAssistLevel}`);
+    if (s.specialAssistLevel && s.specialAssistLevel !== "off") parts.push(`special assist ${s.specialAssistLevel}`);
+  }
   parts.push(f.scoring === "time" ? "ranked by time" : "ranked by placement");
   if (f.runStructure.kind === "course_set") parts.push(`full run of ${f.runStructure.stageIds.length} courses`);
   if (f.noLegendaries) parts.push("no Dragoon or Hydra");
@@ -202,8 +225,14 @@ function FormatForm({ initial, ref_, raceCount, onDone }: { initial: FormatDraft
               </>
             ) : (
               <>
-                <Field label="Boost assist" htmlFor={id("boost")}><TriSelect id={id("boost")} value={d.settings.boostAssist} onChange={v => setS("boostAssist", v)} /></Field>
-                <Field label="Special assist" htmlFor={id("special")}><TriSelect id={id("special")} value={d.settings.specialAssist} onChange={v => setS("specialAssist", v)} /></Field>
+                <Field label="Boost assist" htmlFor={id("boost")}>
+                  <AssistSelect id={id("boost")} level={d.settings.boostAssistLevel} on={d.settings.boostAssist}
+                    onChange={v => { setS("boostAssistLevel", v); setS("boostAssist", v === null ? null : v !== "off"); }} />
+                </Field>
+                <Field label="Special assist" htmlFor={id("special")}>
+                  <AssistSelect id={id("special")} level={d.settings.specialAssistLevel} on={d.settings.specialAssist}
+                    onChange={v => { setS("specialAssistLevel", v); setS("specialAssist", v === null ? null : v !== "off"); }} />
+                </Field>
                 <Field label="Enemies" htmlFor={id("enemies")}><TriSelect id={id("enemies")} value={d.settings.enemies} onChange={v => setS("enemies", v)} /></Field>
                 <Field label="Retirement" htmlFor={id("retire")}><TriSelect id={id("retire")} value={d.settings.retirement} onChange={v => setS("retirement", v)} /></Field>
               </>

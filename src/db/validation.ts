@@ -41,6 +41,7 @@ export const formatSchema: z.ZodType<Format> = z.object({
     features: z.enum(["all", "limited"]).nullable().optional(),
     antiReverse: z.boolean().nullable().optional(),
     boostAssistLevel: z.enum(["off", "weak", "strong"]).nullable().optional(),
+    specialAssistLevel: z.enum(["off", "weak", "strong"]).nullable().optional(),
     other: z.record(z.union([z.string(), z.number(), z.boolean()])).optional(),
   }),
   trackedSeats: seats,
