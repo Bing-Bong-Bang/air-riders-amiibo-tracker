@@ -55,6 +55,32 @@ export function maxRidersFor(mode: TrackedMode): Seats {
   return mode === "top_ride" ? 8 : 6;
 }
 
+/**
+ * Air Ride formats saved before assist levels existed (0.4.1) only say
+ * on/off. Their level can be filled in once, even after races, because
+ * that records what was played rather than changing the rules.
+ */
+export function assistUnrecorded(mode: TrackedMode, s: InGameSettings, which: "boost" | "special"): boolean {
+  if (mode !== "air_ride") return false;
+  const level = which === "boost" ? s.boostAssistLevel : s.specialAssistLevel;
+  const on = which === "boost" ? s.boostAssist : s.specialAssist;
+  return level === undefined && on !== null;
+}
+
+/** True when `next` differs from `prev` only by filling in unrecorded assist levels. */
+export function onlyAssistLevelsFilled(mode: TrackedMode, prev: InGameSettings, next: InGameSettings): boolean {
+  const strip = (s: InGameSettings) => {
+    const c: Record<string, unknown> = { ...s };
+    if (assistUnrecorded(mode, prev, "boost")) { delete c.boostAssist; delete c.boostAssistLevel; }
+    if (assistUnrecorded(mode, prev, "special")) { delete c.specialAssist; delete c.specialAssistLevel; }
+    return JSON.stringify(Object.keys(c).sort().map(k => [k, c[k] ?? null]));
+  };
+  const filled = (lvl: string | null | undefined, on: boolean | null) => lvl === undefined || (lvl !== null && on === (lvl !== "off"));
+  return strip(prev) === strip(next)
+    && (!assistUnrecorded(mode, prev, "boost") || filled(next.boostAssistLevel, next.boostAssist))
+    && (!assistUnrecorded(mode, prev, "special") || filled(next.specialAssistLevel, next.specialAssist));
+}
+
 export interface InGameSettings {
   gameTempo: "normal" | "slow" | null;            // the game has no "fast"
   numberOfRiders: Seats | null;                   // seats in the game, incl. CPUs
@@ -1858,7 +1884,7 @@ export function settingRows(format: Pick<Format, "mode" | "settings">): [string,
   const onOff = (v: boolean | null | undefined) => (any(v) ? "Any" : v ? "On" : "Off");
   const word = (v: string | null | undefined) => (any(v) ? "Any" : (v as string)[0].toUpperCase() + (v as string).slice(1));
   // Air Ride assists: the level when it was recorded, else the old on/off.
-  const assistWord = (level: string | null | undefined, on: boolean | null) => (level ? word(level) : on ? "On (level not recorded)" : onOff(on));
+  const assistWord = (level: string | null | undefined, on: boolean | null) => (level ? word(level) : on ? "On (level unknown)" : onOff(on));
   const common: [string, string][] = [
     ["Game tempo", any(s.gameTempo) ? "Any" : s.gameTempo === "normal" ? "Normal" : "Slow"],
     ["No. of riders", s.numberOfRiders === null ? "Any" : String(s.numberOfRiders)],
