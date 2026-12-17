@@ -9,7 +9,7 @@
 // Each problem is returned as a plain-English sentence.
 // =============================================================
 
-import { kirbyColors, maxRidersFor, sameFigure } from "../domain/schema";
+import { allowsRetirement, kirbyColors, maxRidersFor, sameFigure } from "../domain/schema";
 import type {
   AmiiboFigure, AmiiboMachineFigure, Experiment, ExportFile, FigurePlayerProfile,
   FigurePlayerSnapshot, Format, ID, IncidentTag, Machine, Player, Race, Racer, Rider, Run,
@@ -214,6 +214,7 @@ export function checkRace(race: Race, L: Lookups, where = `Race ${race.id.slice(
       const sum = e.lapTimesMs.reduce((a, b) => a + b, 0);
       if (sum !== e.finishTimeMs) add(`${who}: lap splits add up to a different time than the finish time.`);
     }
+    if (e.rageBoost && !allowsRetirement(f)) add(`${who}: rage boost can only be marked in formats with retirement on.`);
     for (const tagId of e.incidentTagIds ?? []) {
       const tag = L.tags.get(tagId);
       if (!tag) add(`${who}: incident tag doesn't exist.`);

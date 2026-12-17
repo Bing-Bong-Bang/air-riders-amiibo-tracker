@@ -4,6 +4,15 @@ All notable changes are listed here. Versions follow [semantic versioning](https
 
 ## [Unreleased]
 
+### Added
+- **"Not trained by me" amiibo.** Mark someone else's amiibo (an opponent you logged at an event, say) with this checkbox. They fold into their own list on the Amiibo page and show "(other trainer)" when picking racers. Their results count like any other amiibo's.
+- **Rage boost checkbox.** In formats with retirement on, each racer has a *Rage boost* box for the speed boost a racer gets on critical HP, with a **?** that explains it. It shows in race lists, and an amiibo's stats show how often it had the boost and how many of those races it won.
+- **Assist levels for Air Ride formats.** Boost Assist and Special Assist can be Off, Weak, Strong or Any. Older formats that didn't record their assist level can fill it in once, even after they have results.
+- **Lineup card on the Log page** for group races.
+
+### Fixed
+- **Replace all my data** now asks for confirmation in the page ("Yes, replace everything"). Before, it used a browser pop-up that some windows silently blocked, so the button seemed to do nothing.
+
 ## [0.4.0] - 2026-12-06
 
 One speedrun format again, a smarter Log race page, fixing many races at once, and Kirby switching specials.

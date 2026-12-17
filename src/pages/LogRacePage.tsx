@@ -3,7 +3,7 @@ import type { FormEvent, KeyboardEvent, Ref } from "react";
 import { getAll, getAllByIndex, getById } from "../db/database";
 import { saveRace } from "../db/repo";
 import type { RaceInput } from "../db/repo";
-import { allowsRetirement, formatGameTime, formatGap, cpuSetupText, kirbyColors, maxRidersFor, sameFigure } from "../domain/schema";
+import { RAGE_BOOST_TEXT, allowsRetirement, formatGameTime, formatGap, cpuSetupText, kirbyColors, maxRidersFor, sameFigure } from "../domain/schema";
 import type { FinishStatus, Format, ID, Millis, Placement, Race, Rider, Session, Stage, TrackedMode } from "../domain/schema";
 import { newId } from "../lib/ids";
 import { useLiveQuery } from "../hooks/useLiveQuery";
@@ -12,7 +12,7 @@ import type { Reference } from "../hooks/useReference";
 import { modeLabel, useMode } from "../lib/mode";
 import { Link, navigate, useLocation } from "../lib/router";
 import { Checkbox, Field, SaveErrorNotice, Select, TextArea, TimeInput } from "../components/form";
-import { Badge, Button, Card, Notice, Spinner, cx } from "../components/ui";
+import { Badge, Button, Card, InfoTip, Notice, Spinner, cx } from "../components/ui";
 import { LogSidebar } from "./logSidebar";
 
 // -------------------------------------------------------------
@@ -33,6 +33,8 @@ interface SeatDraft {
   laps: (Millis | null)[];
   showLaps: boolean;
   tagIds: ID[];
+  /** Had the rage boost (critical-HP speed boost). */
+  rage: boolean;
   include: boolean;
   notes: string;
 }
@@ -54,7 +56,7 @@ const STATUS_LABEL: Record<FinishStatus, string> = { finished: "Finished", retir
 function blankSeat(prev?: SeatDraft): SeatDraft {
   return {
     key: newId(), profileId: prev?.profileId ?? "", snapshotId: prev?.snapshotId ?? "", riderId: prev?.riderId ?? "", machineId: prev?.machineId ?? "",
-    status: "finished", timeMs: null, placement: null, laps: [], showLaps: prev?.showLaps ?? false, tagIds: [], include: true, notes: "",
+    status: "finished", timeMs: null, placement: null, laps: [], showLaps: prev?.showLaps ?? false, tagIds: [], rage: false, include: true, notes: "",
   };
 }
 
@@ -187,6 +189,7 @@ function draftFromRace(race: Race): RaceDraft {
       laps: e.lapTimesMs ?? [],
       showLaps: (e.lapTimesMs?.length ?? 0) > 0,
       tagIds: e.incidentTagIds ?? [],
+      rage: !!e.rageBoost,
       include: e.includeInStats,
       notes: e.notes ?? "",
     })),
@@ -243,7 +246,7 @@ function SeatEditor({ seat, index, total, format, stage, ref_, onChange, timeRef
             <option value="">Choose…</option>
             {groups.map(g => (
               <optgroup key={g.rider.id} label={g.rider.name}>
-                {g.profiles.map(p => <option key={p.id} value={p.id}>{p.nickname}{p.isBaseline ? " (baseline)" : ""}{p.status === "retired" ? " (retired)" : ""}</option>)}
+                {g.profiles.map(p => <option key={p.id} value={p.id}>{p.nickname}{p.isBaseline ? " (baseline)" : ""}{p.trainedByOther ? " (other trainer)" : ""}{p.status === "retired" ? " (retired)" : ""}</option>)}
               </optgroup>
             ))}
           </Select>
@@ -297,6 +300,12 @@ function SeatEditor({ seat, index, total, format, stage, ref_, onChange, timeRef
           {(allowsRetirement(format) || seat.status !== "finished") && (
             <Checkbox checked={seat.status !== "finished"} label="Retired"
               onChange={v => onChange({ ...seat, status: v ? (seat.status !== "finished" ? seat.status : "retired") : "finished", timeMs: v ? null : seat.timeMs })} />
+          )}
+          {allowsRetirement(format) && (
+            <span className="flex items-center gap-1.5">
+              <Checkbox checked={seat.rage} onChange={v => set("rage", v)} label="Rage boost" />
+              <InfoTip label="rage boost">{RAGE_BOOST_TEXT}</InfoTip>
+            </span>
           )}
           <Checkbox checked={seat.showLaps} onChange={v => set("showLaps", v)} label="Lap splits" />
         </div>
@@ -441,6 +450,7 @@ function LogRaceForm({ mode, ref_, editRace, presetProfileId, presetSessionId, b
           includeInStats: s.include,
           testSetSeatId: original?.testSetSeatId,
           incidentTagIds: s.tagIds.length ? s.tagIds : undefined,
+          rageBoost: s.rage && allowsRetirement(format) ? true : undefined,
           notes: s.notes,
         };
       }),

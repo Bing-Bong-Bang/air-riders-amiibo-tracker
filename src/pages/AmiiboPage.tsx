@@ -23,6 +23,7 @@ interface ProfileDraft {
   trainingGoal: string;
   notes: string;
   isBaseline: boolean;
+  trainedByOther: boolean;
   swordKirby: boolean;
   kirbyColor: string;
 }
@@ -74,7 +75,13 @@ function ProfileFields({ d, set, idPrefix, kirbyRider }: { d: ProfileDraft; set:
           <SwordKirbyBox d={d} set={set} />
         </div>
       )}
-      <div className="rounded-xl border border-night-700 p-3">
+      <div className="space-y-3 rounded-xl border border-night-700 p-3">
+        <Checkbox
+          checked={d.trainedByOther}
+          onChange={v => set({ ...d, trainedByOther: v })}
+          label="Not trained by me"
+          hint="Someone else's amiibo, like an opponent you logged at an event. It goes in its own folded-away list on this page. Its results still count like any other amiibo's."
+        />
         <Checkbox
           checked={d.isBaseline}
           onChange={v => set({ ...d, isBaseline: v, personality: v && !d.personality.trim() ? "Balanced" : d.personality })}
@@ -107,7 +114,7 @@ function riderLabel(rider: Rider | undefined, profile: FigurePlayerProfile): str
 
 function NewProfileForm({ ref_, onDone }: { ref_: Reference; onDone: () => void }) {
   const [pick, setPick] = useState("");          // a rider id, or KIRBY
-  const [d, setD] = useState<ProfileDraft>({ nickname: "", personality: "", trainingGoal: "", notes: "", isBaseline: false, swordKirby: false, kirbyColor: "" });
+  const [d, setD] = useState<ProfileDraft>({ nickname: "", personality: "", trainingGoal: "", notes: "", isBaseline: false, trainedByOther: false, swordKirby: false, kirbyColor: "" });
   const isKirby = pick === KIRBY;
   const kirbyOpts = kirbyColorOptions(ref_.riders);
   const riderId = isKirby ? (kirbyOpts.find(o => o.color === d.kirbyColor)?.rider.id ?? "") : pick;
@@ -172,7 +179,7 @@ function EditProfileForm({ profile, latest, kirbyRider, onDone }: { profile: Fig
   const isKirby = !!kirbyRider;
   const [d, setD] = useState<ProfileDraft>({
     nickname: profile.nickname, personality: profile.personality ?? "", trainingGoal: profile.trainingGoal ?? "", notes: profile.notes ?? "",
-    isBaseline: !!profile.isBaseline, swordKirby: !!profile.swordKirby,
+    isBaseline: !!profile.isBaseline, trainedByOther: !!profile.trainedByOther, swordKirby: !!profile.swordKirby,
     kirbyColor: profile.kirbyColor ?? (kirbyColors(kirbyRider).length === 1 ? kirbyColors(kirbyRider)[0] : ""),
   });
   const [startVersion, setStartVersion] = useState(true);
@@ -335,6 +342,7 @@ function ProfileCard({ profile, ref_, raceCounts, countOf }: {
         </div>
         <div className="flex flex-wrap gap-2">
           {profile.isBaseline && <Badge tone="star">Baseline</Badge>}
+          {profile.trainedByOther && <Badge>Not trained by me</Badge>}
           {retired && <Badge tone="bad">Retired</Badge>}
           <Badge tone="air">AR {raceCounts.air_ride}</Badge>
           <Badge tone="top">TR {raceCounts.top_ride}</Badge>
@@ -431,11 +439,13 @@ export function AmiiboPage() {
   }, [], ["races"]);
   const [creating, setCreating] = useState(false);
   const [showRetired, setShowRetired] = useState(false);
+  const [showOthers, setShowOthers] = useState(false);
 
   if (error) return <Notice tone="bad" title="Couldn't load your amiibo">{error.message}</Notice>;
   if (loading || !ref_) return <Spinner />;
 
-  const active = ref_.profiles.filter(p => p.status === "active");
+  const active = ref_.profiles.filter(p => p.status === "active" && !p.trainedByOther);
+  const others = ref_.profiles.filter(p => p.status === "active" && p.trainedByOther);
   const retired = ref_.profiles.filter(p => p.status === "retired");
   const zero = { air_ride: 0, top_ride: 0 };
   const countOf = (id: ID) => counts.data?.get(id) ?? zero;
@@ -452,13 +462,26 @@ export function AmiiboPage() {
 
       {creating && <NewProfileForm ref_={ref_} onDone={() => setCreating(false)} />}
 
-      {active.length === 0 && !creating && (
+      {active.length === 0 && others.length === 0 && !creating && (
         <Notice title="No amiibo yet">Add your first amiibo to start logging races.</Notice>
       )}
 
       <div className="grid gap-4 lg:grid-cols-2">
         {active.map(p => <ProfileCard key={p.id} profile={p} ref_={ref_} raceCounts={countOf(p.id)} countOf={countOf} />)}
       </div>
+
+      {others.length > 0 && (
+        <div>
+          <Button variant="ghost" onClick={() => setShowOthers(!showOthers)} aria-expanded={showOthers}>
+            {showOthers ? "Hide" : "Show"} amiibo not trained by me ({others.length})
+          </Button>
+          {showOthers && (
+            <div className="mt-4 grid gap-4 lg:grid-cols-2">
+              {others.map(p => <ProfileCard key={p.id} profile={p} ref_={ref_} raceCounts={countOf(p.id)} countOf={countOf} />)}
+            </div>
+          )}
+        </div>
+      )}
 
       {retired.length > 0 && (
         <div>

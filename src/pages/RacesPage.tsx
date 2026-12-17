@@ -25,6 +25,7 @@ function EntryLine({ e, ref_ }: { e: RaceEntry; ref_: Reference }) {
         <span className="font-medium">{e.racer.kind === "amiibo" ? racerLabel(ref_, e.racer.profileId, e.riderId) : profile?.nickname ?? "?"}</span>
         {snap && <span className="text-night-400"> v{snap.version}</span>}
         <span className="text-night-300"> · {ref_.machineById.get(e.machineId)?.name ?? "?"}</span>
+        {e.rageBoost && <span className="ml-2"><Badge tone="star">rage boost</Badge></span>}
         {!e.includeInStats && <span className="ml-2"><Badge>racer excluded</Badge></span>}
       </span>
       <span className="font-mono tabular">

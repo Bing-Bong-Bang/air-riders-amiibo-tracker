@@ -351,7 +351,7 @@ export function LogSidebar({ formatId, stageId, setups, ref_, highlightId, sessi
                       {session && <div className="truncate text-xs text-night-400">{ref_.stageById.get(r.stageId)?.name}</div>}
                       {r.entries.map(e => (
                         <div key={e.id} className="flex justify-between gap-2">
-                          <span className="truncate text-night-300">{e.placement ? `${e.placement}. ` : ""}{who(e)}</span>
+                          <span className="truncate text-night-300">{e.placement ? `${e.placement}. ` : ""}{who(e)}{e.rageBoost && <span className="text-star-400" title="Rage boost"> · rage</span>}</span>
                           <span className="font-mono tabular">{e.finishTimeMs !== null ? formatGameTime(e.finishTimeMs) : STATUS[e.status]}</span>
                         </div>
                       ))}

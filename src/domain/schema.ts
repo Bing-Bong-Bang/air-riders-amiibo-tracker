@@ -317,6 +317,12 @@ export interface FigurePlayerProfile extends BaseRecord {
    */
   isBaseline?: boolean;
   /**
+   * Someone else trained this amiibo (e.g. an opponent's entry logged at
+   * an event). A label only: its results count like any other amiibo's.
+   * The Amiibo page folds these away from your own.
+   */
+  trainedByOther?: boolean;
+  /**
    * Scanned from the Sword Kirby figure. It plays exactly like a Kirby
    * amiibo of the same color (it just wears a hat), so it's a label only:
    * stats treat it as that Kirby.
@@ -390,6 +396,11 @@ export interface RaceEntry {
   testSetSeatId?: ID;
   /** Random events that hit this racer (enemy pattern, pitfall, hazard…). */
   incidentTagIds?: ID[];
+  /**
+   * Had the rage boost: the speed boost a racer gets on critical HP.
+   * Only in formats where racers can retire.
+   */
+  rageBoost?: boolean;
   notes?: string;
 }
 
@@ -1981,3 +1992,7 @@ export function cpuSetupText(cpu: FillerCpuSpec, rider: Rider | undefined, machi
 export function allowsRetirement(format: Format): boolean {
   return format.settings.retirement !== false && format.runStructure.kind !== "course_set";
 }
+
+/** What the rage boost checkbox means, for the "?" next to it. */
+export const RAGE_BOOST_TEXT =
+  "When a racer's HP drops to critical, it gets a speed boost. Players call this the rage boost. Tick it if this racer had the boost at any point in the race.";
