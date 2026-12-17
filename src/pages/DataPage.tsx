@@ -76,6 +76,7 @@ function ImportCard() {
   const [check, setCheck] = useState<ImportCheck | null>(null);
   const [backupFirst, setBackupFirst] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [armed, setArmed] = useState(false);
   const [result, setResult] = useState<{ tone: "ok" | "bad"; text: string } | null>(null);
 
   const onPick = async (event: ChangeEvent<HTMLInputElement>) => {
@@ -83,6 +84,7 @@ function ImportCard() {
     event.target.value = "";
     if (!file) return;
     setResult(null);
+    setArmed(false);
     setFileName(file.name);
     try {
       setCheck(checkImport(await readFileText(file)));
@@ -93,7 +95,10 @@ function ImportCard() {
 
   const onReplace = async () => {
     if (!check?.ok) return;
-    if (!window.confirm("Replace ALL data in the tracker with this file? This can't be undone.")) return;
+    // Asked in the page, not with a browser dialog: some places that open
+    // the file (previews, embedded viewers) block dialogs silently.
+    if (!armed) { setArmed(true); return; }
+    setArmed(false);
     setBusy(true);
     setResult(null);
     try {
@@ -147,8 +152,9 @@ function ImportCard() {
             Download a backup of my current data first
           </label>
           <div className="flex gap-2">
-            <Button variant="danger" onClick={onReplace} disabled={busy}>{busy ? "Importing…" : "Replace all my data"}</Button>
-            <Button variant="ghost" onClick={() => { setCheck(null); setFileName(null); }} disabled={busy}>Cancel</Button>
+            <Button variant="danger" onClick={onReplace} disabled={busy}>{busy ? "Importing…" : armed ? "Yes, replace everything" : "Replace all my data"}</Button>
+            <Button variant="ghost" onClick={() => { setCheck(null); setFileName(null); setArmed(false); }} disabled={busy}>Cancel</Button>
+            {armed && !busy && <span className="text-sm text-night-300">This replaces ALL data in the tracker and can't be undone. Click again to confirm.</span>}
           </div>
         </div>
       )}

@@ -7,7 +7,7 @@
 // nothing is written.
 // =============================================================
 
-import { computeGaps, kirbyColors } from "../domain/schema";
+import { computeGaps, kirbyColors, onlyAssistLevelsFilled } from "../domain/schema";
 import type {
   FigurePlayerProfile, FigurePlayerSnapshot, Format, ID, Race, Rider, Run, Session, TestSet, TrackedMode,
 } from "../domain/schema";
@@ -254,7 +254,9 @@ export async function saveFormat(input: Omit<Format, "id" | "createdAt" | "updat
     if (existing) {
       const races = (await tx.getAll("races")).filter(r => r.formatId === existing.id);
       if (races.length) {
-        const changed = LOCKED_FORMAT_FIELDS.filter(k => JSON.stringify(existing[k]) !== JSON.stringify(format[k]));
+        const changed = LOCKED_FORMAT_FIELDS.filter(k => JSON.stringify(existing[k]) !== JSON.stringify(format[k]))
+          // Filling in an assist level an older format never recorded is allowed.
+          .filter(k => !(k === "settings" && onlyAssistLevelsFilled(existing.mode, existing.settings, format.settings)));
         if (changed.length) {
           throw new SaveError([`This format already has ${races.length} race${races.length === 1 ? "" : "s"}, so its rules are locked. Duplicate it to make a variation.`]);
         }

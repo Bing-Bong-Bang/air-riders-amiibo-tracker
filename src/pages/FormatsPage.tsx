@@ -2,7 +2,7 @@ import { useState } from "react";
 import type { FormEvent } from "react";
 import { getAll } from "../db/database";
 import { saveFormat, setRecordFormat } from "../db/repo";
-import { DEFAULT_WINNER_INDEX_WEIGHTS, maxRidersFor } from "../domain/schema";
+import { DEFAULT_WINNER_INDEX_WEIGHTS, assistUnrecorded, maxRidersFor } from "../domain/schema";
 import type { Format, ID, InGameSettings, Seats, TrackedMode } from "../domain/schema";
 import { useLiveQuery } from "../hooks/useLiveQuery";
 import { useReference } from "../hooks/useReference";
@@ -24,6 +24,7 @@ function blankFormat(mode: TrackedMode): FormatDraft {
     } : {
       gameTempo: "normal", numberOfRiders: 4, ruleType: "laps", laps: "default",
       boostAssist: false, specialAssist: false, enemies: true, retirement: null,
+      boostAssistLevel: "off", specialAssistLevel: "off",
     },
     trackedSeats: 4,
     allowedRacerKinds: ["amiibo"],
@@ -65,6 +66,24 @@ function ChoiceSelect<T extends string>({ id, value, onChange, options }: { id: 
   );
 }
 
+type AssistLevel = "off" | "weak" | "strong";
+/**
+ * Air Ride assist: Off / Weak / Strong / Any. Formats from before 0.4.1
+ * only stored on/off; one that was "On" shows that until a level is picked.
+ */
+function AssistSelect({ id, level, on, onChange, disabled, noAny }: { id: string; level: AssistLevel | null | undefined; on: boolean | null; onChange: (v: AssistLevel | null) => void; disabled?: boolean; noAny?: boolean }) {
+  const value = level ?? (on === false ? "off" : on === true ? "on" : "any");
+  return (
+    <Select id={id} value={value} disabled={disabled} onChange={e => { const v = e.target.value; if (v !== "on") onChange(v === "any" ? null : (v as AssistLevel)); }}>
+      <option value="off">Off</option>
+      <option value="weak">Weak</option>
+      <option value="strong">Strong</option>
+      {value === "on" && <option value="on">On (level unknown)</option>}
+      {(!noAny || value === "any") && <option value="any">Any (not enforced)</option>}
+    </Select>
+  );
+}
+
 function summary(f: Format): string[] {
   const s = f.settings;
   const parts: string[] = [];
@@ -74,7 +93,11 @@ function summary(f: Format): string[] {
   if (f.mode === "top_ride") {
     if (s.items) parts.push(`items ${s.items}`);
     if (s.features) parts.push(`features ${s.features}`);
-  } else if (s.retirement !== null) parts.push(`retirement ${s.retirement ? "on" : "off"}`);
+  } else {
+    if (s.retirement !== null) parts.push(`retirement ${s.retirement ? "on" : "off"}`);
+    if (s.boostAssistLevel && s.boostAssistLevel !== "off") parts.push(`boost assist ${s.boostAssistLevel}`);
+    if (s.specialAssistLevel && s.specialAssistLevel !== "off") parts.push(`special assist ${s.specialAssistLevel}`);
+  }
   parts.push(f.scoring === "time" ? "ranked by time" : "ranked by placement");
   if (f.runStructure.kind === "course_set") parts.push(`full run of ${f.runStructure.stageIds.length} courses`);
   if (f.noLegendaries) parts.push("no Dragoon or Hydra");
@@ -100,6 +123,10 @@ function FormatForm({ initial, ref_, raceCount, onDone }: { initial: FormatDraft
   const seatOptions = Array.from({ length: most }, (_, i) => (i + 1) as Seats);
   const maxSeats = d.settings.numberOfRiders ?? most;
   const isTop = d.mode === "top_ride";
+  // An older format whose assists were saved as just on/off: the levels can
+  // be filled in once, even when its other rules are locked.
+  const fixAssists = locked && !isDefault && !!initial.id
+    && (assistUnrecorded(initial.mode, initial.settings, "boost") || assistUnrecorded(initial.mode, initial.settings, "special"));
   const fullRun = d.runStructure.kind === "course_set";
 
   const submit = async (e: FormEvent) => {
@@ -125,6 +152,19 @@ function FormatForm({ initial, ref_, raceCount, onDone }: { initial: FormatDraft
   };
 
   const id = (s: string) => `ff-${s}`;
+  const canSet = (which: "boost" | "special") => !fixAssists || assistUnrecorded(initial.mode, initial.settings, which);
+  const assistFields = (
+    <>
+      <Field label="Boost assist" htmlFor={id("boost")}>
+        <AssistSelect id={id("boost")} level={d.settings.boostAssistLevel} on={d.settings.boostAssist} disabled={!canSet("boost")} noAny={fixAssists}
+          onChange={v => { setS("boostAssistLevel", v); setS("boostAssist", v === null ? null : v !== "off"); }} />
+      </Field>
+      <Field label="Special assist" htmlFor={id("special")}>
+        <AssistSelect id={id("special")} level={d.settings.specialAssistLevel} on={d.settings.specialAssist} disabled={!canSet("special")} noAny={fixAssists}
+          onChange={v => { setS("specialAssistLevel", v); setS("specialAssist", v === null ? null : v !== "off"); }} />
+      </Field>
+    </>
+  );
 
   return (
     <Card className="border-air-500/40">
@@ -202,14 +242,25 @@ function FormatForm({ initial, ref_, raceCount, onDone }: { initial: FormatDraft
               </>
             ) : (
               <>
-                <Field label="Boost assist" htmlFor={id("boost")}><TriSelect id={id("boost")} value={d.settings.boostAssist} onChange={v => setS("boostAssist", v)} /></Field>
-                <Field label="Special assist" htmlFor={id("special")}><TriSelect id={id("special")} value={d.settings.specialAssist} onChange={v => setS("specialAssist", v)} /></Field>
+                {!fixAssists && assistFields}
                 <Field label="Enemies" htmlFor={id("enemies")}><TriSelect id={id("enemies")} value={d.settings.enemies} onChange={v => setS("enemies", v)} /></Field>
                 <Field label="Retirement" htmlFor={id("retire")}><TriSelect id={id("retire")} value={d.settings.retirement} onChange={v => setS("retirement", v)} /></Field>
               </>
             )}
           </div>
         </fieldset>
+
+        {fixAssists && (
+          <fieldset className="space-y-3 rounded-lg border border-star-400/40 bg-star-400/5 p-4">
+            <legend className="px-1 text-sm font-semibold">Assist levels: not recorded yet</legend>
+            <p className="text-sm text-night-300">
+              This format was saved before the tracker knew about Weak and Strong, so it only says On or Off.
+              Set each assist to what you actually played. This fixes the record; it doesn't change the rules,
+              so it's allowed even with races logged. You can do it once.
+            </p>
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{assistFields}</div>
+          </fieldset>
+        )}
 
         <fieldset disabled={locked} className="space-y-4">
           <legend className="mb-2 text-sm font-semibold">What you log</legend>
