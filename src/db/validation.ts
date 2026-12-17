@@ -118,6 +118,7 @@ export const profileSchema: z.ZodType<FigurePlayerProfile> = z.object({
   derivedFromProfileId: id.optional(),
   trainingGoal: z.string().optional(),
   isBaseline: z.boolean().optional(),
+  trainedByOther: z.boolean().optional(),
   swordKirby: z.boolean().optional(),
   kirbyColor: z.string().max(40).optional(),
   machineProficiency: z.record(z.number().int().min(0).max(100)).optional(),
@@ -152,6 +153,7 @@ const entrySchema: z.ZodType<RaceEntry> = z.object({
   includeInStats: z.boolean(),
   testSetSeatId: id.optional(),
   incidentTagIds: z.array(id).optional(),
+  rageBoost: z.boolean().optional(),
   notes: z.string().optional(),
 });
 

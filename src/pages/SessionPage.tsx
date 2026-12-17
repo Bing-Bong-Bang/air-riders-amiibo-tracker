@@ -213,7 +213,7 @@ export function SessionPage() {
                       const name = e.racer.kind === "amiibo" ? nick(e.racer.profileId) : "?";
                       const machine = ref_.machineById.get(e.machineId)?.name ?? "?";
                       const result = e.finishTimeMs !== null ? formatGameTime(e.finishTimeMs) : e.status === "finished" ? "" : STATUS_LABEL[e.status];
-                      return `${e.placement ? `${e.placement}. ` : ""}${name} (${machine})${result ? ` ${result}` : ""}${e.gapToFirstMs ? ` (${formatGap(e.gapToFirstMs)})` : ""}`;
+                      return `${e.placement ? `${e.placement}. ` : ""}${name} (${machine}${e.rageBoost ? ", rage boost" : ""})${result ? ` ${result}` : ""}${e.gapToFirstMs ? ` (${formatGap(e.gapToFirstMs)})` : ""}`;
                     }).join(" · ")}
                   </div>
                   {r.notes && <div className="text-xs text-night-400">{r.notes}</div>}

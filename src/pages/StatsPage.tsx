@@ -51,18 +51,22 @@ function SubjectStats({ format, allRows, rows, ref_, isProfile }: {
     });
   const hasPlaces = overall.placed > 0;
   const showRetired = allowsRetirement(format);
+  const raged = showRetired ? rows.filter(r => r.entry.rageBoost) : [];
+  const ragedWins = raged.filter(r => r.entry.placement === 1).length;
   // Solo time formats have no places: show pace instead of empty win columns.
   const overallCols = retiredColumnIf(hasPlaces ? OVERALL_COLUMNS : ["races", "pace", "dnf"], showRetired);
 
   return (
     <div className="space-y-6">
-      {(!isProfile || hasPlaces) && <div className={cx("grid grid-cols-2 gap-3", showRetired ? "md:grid-cols-6" : "md:grid-cols-5")}>
+      {(!isProfile || hasPlaces) && <div className={cx("grid grid-cols-2 gap-3", !showRetired ? "md:grid-cols-5" : raged.length ? "md:grid-cols-7" : "md:grid-cols-6")}>
         <StatTile label="Races" value={overall.races} />
         <StatTile label="Wins" value={overall.wins} />
         <StatTile label="Win rate" value={hasPlaces ? fmtPct(overall.winRate) : "—"} />
         <StatTile label="Avg place" value={hasPlaces ? fmtPlace(overall.avgPlace) : "—"} hint={overall.avgFieldSize ? `of ~${overall.avgFieldSize.toFixed(1)} riders` : undefined} />
         <StatTile label="Pace vs field" value={fmtPace(overall.pacePct)} hint="vs each stage's median" />
         {showRetired && <StatTile label="Retired" value={fmtRetired(overall)} />}
+        {raged.length > 0 && <StatTile label="Rage boost" value={`${raged.length} (${fmtPct(raged.length / rows.length)})`}
+          hint={hasPlaces ? `won ${ragedWins} of those races` : "races with the critical-HP boost"} />}
       </div>}
       <Card>
         <CardHeader title="By machine" subtitle={`Across all stages: ${hasPlaces ? "placements and " : ""}pace vs each course's median.`} />
@@ -246,7 +250,7 @@ export function StatsPage() {
         <div className="flex flex-wrap gap-2">
           {amiibo.map(p => (
             <Link key={p.id} to="stats" params={{ profile: p.id }} className="rounded-full border border-night-600 px-3 py-1 text-sm hover:border-air-400 hover:text-air-400">
-              {p.nickname}{p.isBaseline ? " · baseline" : ""}{p.status === "retired" ? " (retired)" : ""}
+              {p.nickname}{p.isBaseline ? " · baseline" : ""}{p.trainedByOther ? " (other trainer)" : ""}{p.status === "retired" ? " (retired)" : ""}
             </Link>
           ))}
         </div>

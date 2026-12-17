@@ -1,5 +1,6 @@
 // Small shared UI building blocks.
 
+import { useState } from "react";
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 
 export function cx(...parts: (string | false | null | undefined)[]): string {
@@ -109,5 +110,29 @@ export function StarMark({ className }: { className?: string }) {
     <svg viewBox="0 0 24 24" aria-hidden className={cx("h-5 w-5", className)}>
       <path fill="currentColor" d="M12 2.5l2.7 6.1 6.6.6-5 4.4 1.5 6.5L12 16.7l-5.8 3.4 1.5-6.5-5-4.4 6.6-.6z" />
     </svg>
+  );
+}
+
+/**
+ * A small "?" that explains a term. Hover shows it as a tooltip; a click
+ * or tap opens it as a little box (and closes it again), so it works on
+ * touch screens too.
+ */
+export function InfoTip({ label, children }: { label: string; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const text = typeof children === "string" ? children : undefined;
+  return (
+    <span className="relative inline-flex">
+      <button type="button" aria-label={`What is ${label}?`} aria-expanded={open} title={text}
+        onClick={() => setOpen(!open)} onBlur={() => setOpen(false)}
+        className="inline-flex h-4 w-4 items-center justify-center rounded-full border border-night-600 text-[10px] font-bold leading-none text-night-300 hover:border-air-400 hover:text-air-400">
+        ?
+      </button>
+      {open && (
+        <span role="tooltip" className="absolute left-1/2 top-6 z-20 w-64 -translate-x-1/2 rounded-lg border border-night-600 bg-night-900 px-3 py-2 text-xs font-normal text-night-100 shadow-lg">
+          {children}
+        </span>
+      )}
+    </span>
   );
 }

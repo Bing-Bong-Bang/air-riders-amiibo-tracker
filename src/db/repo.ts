@@ -63,6 +63,8 @@ export interface ProfileInput {
   trainingGoal?: string;
   notes?: string;
   isBaseline?: boolean;
+  /** Someone else trained it (e.g. an opponent's entry). */
+  trainedByOther?: boolean;
   /** Kirby only: scanned from the Sword Kirby figure. */
   swordKirby?: boolean;
   /** Kirby only: the exact in-game color, e.g. "Green". */
@@ -108,6 +110,7 @@ export async function createProfile(input: ProfileInput, first: SnapshotInput = 
       trainingGoal: clean(input.trainingGoal),
       notes: clean(input.notes),
       isBaseline: input.isBaseline || undefined,
+      trainedByOther: input.trainedByOther || undefined,
       swordKirby: (input.swordKirby && rider.characterGroup === "Kirby") || undefined,
       kirbyColor: kirbyColors(rider).includes(input.kirbyColor ?? "") ? input.kirbyColor : undefined,
       status: "active",
@@ -145,6 +148,7 @@ export async function updateProfile(
       trainingGoal: clean(patch.trainingGoal),
       notes: clean(patch.notes),
       isBaseline: patch.isBaseline || undefined,
+      trainedByOther: patch.trainedByOther || undefined,
       swordKirby: patch.swordKirby || undefined,
       kirbyColor: patch.kirbyColor || undefined,
       updatedAt: nowIso(),
@@ -183,6 +187,7 @@ export async function switchKirbySpecial(id: ID, newColor: string): Promise<Figu
       trainingGoal: old.trainingGoal,
       notes: old.notes,
       isBaseline: old.isBaseline,
+      trainedByOther: old.trainedByOther,
       swordKirby: old.swordKirby,
       kirbyColor: newColor,
       machineProficiency: old.machineProficiency,
