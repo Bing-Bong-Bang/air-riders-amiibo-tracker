@@ -3,6 +3,7 @@ import type { FormEvent } from "react";
 import { getAll } from "../db/database";
 import { createProfile, setProfileStatus, switchKirbySpecial, updateProfile } from "../db/repo";
 import { kirbyColors } from "../domain/schema";
+import { PERSONALITY_GROUPS, isKnownPersonality } from "../domain/personalities";
 import type { FigurePlayerProfile, FigurePlayerSnapshot, ID, Rider } from "../domain/schema";
 import { useLiveQuery } from "../hooks/useLiveQuery";
 import { snapshotLabel, useReference } from "../hooks/useReference";
@@ -49,6 +50,46 @@ function SwordKirbyBox({ d, set }: { d: ProfileDraft; set: (d: ProfileDraft) => 
   );
 }
 
+const OTHER = "__other__";
+
+/** The personality list, plus "Other" for a name that isn't on it yet. */
+function PersonalityPicker({ idPrefix, value, onChange }: { idPrefix: string; value: string; onChange: (v: string) => void }) {
+  const [otherPicked, setOtherPicked] = useState(false);
+  const trimmed = value.trim();
+  const known = trimmed !== "" && isKnownPersonality(trimmed);
+  const showOther = !known && (otherPicked || trimmed !== "");
+  const selectValue = known ? trimmed : showOther ? OTHER : "";
+  return (
+    <div className="space-y-2">
+      <Field label="Personality" hint="The personality the game assigned it" htmlFor={`${idPrefix}-personality`}>
+        <Select
+          id={`${idPrefix}-personality`}
+          value={selectValue}
+          onChange={e => {
+            const v = e.target.value;
+            if (v === OTHER) { setOtherPicked(true); if (known) onChange(""); }
+            else { setOtherPicked(false); onChange(v); }
+          }}
+        >
+          <option value="">Not set</option>
+          <option value="Balanced">Balanced</option>
+          {PERSONALITY_GROUPS.map(g => (
+            <optgroup key={g.label} label={g.label}>
+              {g.names.map(n => <option key={n} value={n}>{n}</option>)}
+            </optgroup>
+          ))}
+          <option value={OTHER}>Other (type it in)…</option>
+        </Select>
+      </Field>
+      {showOther && (
+        <Field label="Other personality" htmlFor={`${idPrefix}-personality-other`} hint="Not on the list? Type the name exactly as the game shows it.">
+          <TextInput id={`${idPrefix}-personality-other`} value={value} autoFocus={otherPicked && trimmed === ""} onChange={e => onChange(e.target.value)} />
+        </Field>
+      )}
+    </div>
+  );
+}
+
 function ProfileFields({ d, set, idPrefix, kirbyRider }: { d: ProfileDraft; set: (d: ProfileDraft) => void; idPrefix: string; kirbyRider?: Rider }) {
   const colors = kirbyColors(kirbyRider);
   return (
@@ -57,9 +98,7 @@ function ProfileFields({ d, set, idPrefix, kirbyRider }: { d: ProfileDraft; set:
         <Field label="Name" hint="The name you registered in-game" htmlFor={`${idPrefix}-name`}>
           <TextInput id={`${idPrefix}-name`} placeholder="Squeakers" value={d.nickname} onChange={e => set({ ...d, nickname: e.target.value })} />
         </Field>
-        <Field label="Personality" hint="The personality the game assigned it" htmlFor={`${idPrefix}-personality`}>
-          <TextInput id={`${idPrefix}-personality`} value={d.personality} onChange={e => set({ ...d, personality: e.target.value })} />
-        </Field>
+        <PersonalityPicker idPrefix={idPrefix} value={d.personality} onChange={personality => set({ ...d, personality })} />
       </div>
       {kirbyRider && (
         <div className="space-y-3 rounded-xl border border-night-700 p-3">

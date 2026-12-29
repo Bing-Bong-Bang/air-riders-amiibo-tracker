@@ -14,7 +14,7 @@ import { nowIso } from "../lib/ids";
 import { DATA_STORE_NAMES, getAll, getById, runWrite } from "./database";
 import type { DataStoreName } from "./database";
 import { checkIntegrity } from "./integrity";
-import { buildCtSeedFormats, mergeLegendarySolo, mergeSwordKirby, migrateTrialsToSessions } from "./seed";
+import { buildCtSeedFormats, mergeLegendarySolo, mergeSwordKirby, migrateTrialsToSessions, normalizePersonalities } from "./seed";
 import type { Dataset } from "./integrity";
 import { describeIssues, exportFileSchema } from "./validation";
 
@@ -138,6 +138,8 @@ export async function replaceAllData(file: ExportFile): Promise<void> {
     await mergeSwordKirby(tx);
     // Backups from 0.2.0–0.3.0 have a separate Legendaries solo format; it folds back in.
     await mergeLegendarySolo(tx);
+    // Personalities typed by hand match the pick list's spelling.
+    await normalizePersonalities(tx);
     // Files from before City Trial have no City Trial formats: start them off.
     if (!file.data.ctFormats.length) await tx.putMany("ctFormats", buildCtSeedFormats());
   });

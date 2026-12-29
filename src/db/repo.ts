@@ -11,6 +11,7 @@ import { computeGaps, kirbyColors, onlyAssistLevelsFilled } from "../domain/sche
 import type {
   FigurePlayerProfile, FigurePlayerSnapshot, Format, ID, Race, Rider, Run, Session, TestSet, TrackedMode,
 } from "../domain/schema";
+import { canonicalPersonality } from "../domain/personalities";
 import { newRecordBase, nowIso } from "../lib/ids";
 import { STORE_NAMES, runWrite } from "./database";
 import type { StoreName, WriteTx } from "./database";
@@ -106,7 +107,7 @@ export async function createProfile(input: ProfileInput, first: SnapshotInput = 
       ...newRecordBase(),
       riderId: input.riderId,
       nickname: input.nickname.trim(),
-      personality: clean(input.personality),
+      personality: clean(canonicalPersonality(input.personality)),
       trainingGoal: clean(input.trainingGoal),
       notes: clean(input.notes),
       isBaseline: input.isBaseline || undefined,
@@ -144,7 +145,7 @@ export async function updateProfile(
     await tx.put("figurePlayerProfiles", parseOrThrow(profileSchema, {
       ...existing,
       nickname: patch.nickname.trim(),
-      personality: clean(patch.personality),
+      personality: clean(canonicalPersonality(patch.personality)),
       trainingGoal: clean(patch.trainingGoal),
       notes: clean(patch.notes),
       isBaseline: patch.isBaseline || undefined,

@@ -13,6 +13,7 @@ import {
 import type { AppSettings, Format, IncidentTag, Machine, Rider, Stage, TrackedMode } from "../domain/schema";
 import { DEFAULT_CT_FORMAT_TEMPLATE, FFA_TOURNAMENT_TEMPLATE } from "../domain/cityTrial";
 import type { CtFormat } from "../domain/cityTrial";
+import { canonicalPersonality } from "../domain/personalities";
 import { newRecordBase, nowIso } from "../lib/ids";
 import { DATA_STORE_NAMES, runWrite } from "./database";
 import type { WriteTx } from "./database";
@@ -283,11 +284,30 @@ export async function ensureSeeded(): Promise<boolean> {
     }
 
     await mergeLegendarySolo(tx);
+    await normalizePersonalities(tx);
 
     // City Trial arrived: give it its starting formats once.
     if ((await tx.getAll("ctFormats")).length === 0) await tx.putMany("ctFormats", buildCtSeedFormats());
     return false;
   });
+}
+
+/**
+ * Personalities became a pick list. Names typed by hand before that are
+ * matched to the list's spelling ("Midrange attacker" becomes
+ * "Mid-Range Attacker"); anything not on the list is kept as typed.
+ * Returns how many profiles changed. Safe to run more than once.
+ */
+export async function normalizePersonalities(tx: WriteTx): Promise<number> {
+  let changed = 0;
+  for (const p of await tx.getAll("figurePlayerProfiles")) {
+    if (p.personality === undefined) continue;
+    const next = canonicalPersonality(p.personality);
+    if (next === p.personality) continue;
+    await tx.put("figurePlayerProfiles", { ...p, personality: next || undefined, updatedAt: nowIso() });
+    changed++;
+  }
+  return changed;
 }
 
 /** Wipe every store and seed again, as one all-or-nothing change. */
