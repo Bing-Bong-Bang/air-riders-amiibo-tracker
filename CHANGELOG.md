@@ -9,6 +9,7 @@ All notable changes are listed here. Versions follow [semantic versioning](https
 - **Rage boost checkbox.** In formats with retirement on, each racer has a *Rage boost* box for the speed boost a racer gets on critical HP, with a **?** that explains it. It shows in race lists, and an amiibo's stats show how often it had the boost and how many of those races it won.
 - **Assist levels for Air Ride formats.** Boost Assist and Special Assist can be Off, Weak, Strong or Any. Older formats that didn't record their assist level can fill it in once, even after they have results.
 - **Lineup card on the Log page** for group races.
+- **Personality pick list.** An amiibo's personality is now picked from a list of the 22 known personalities (grouped into Driving, Machines and collecting, and Fighting), with **Other** to type one that isn't listed. Personalities typed in before are matched to the list's spelling ("Midrange Attacker" becomes "Mid-Range Attacker"); anything not on the list is kept as typed.
 
 ### Fixed
 - **Replace all my data** now asks for confirmation in the page ("Yes, replace everything"). Before, it used a browser pop-up that some windows silently blocked, so the button seemed to do nothing.
